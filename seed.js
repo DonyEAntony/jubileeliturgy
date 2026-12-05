@@ -1,0 +1,130 @@
+'use strict';
+// Starting content, taken from the UPSTREAM Master Liturgical Coordination Plan (working draft).
+// Everything here can be edited in the admin screens after the first run.
+
+const LOCATION = 'Ridgecrest Conference Center, NC (room TBD)';
+
+const romanMinistries = (bishop) => [
+  { role: 'Lector', description: 'Proclaims the First Reading (and Second Reading when prescribed).', needed: 2 },
+  { role: 'Psalmist / Cantor', description: 'Leads the Responsorial Psalm and sung responses.', needed: 1 },
+  { role: 'Altar server', description: 'Cross, candles, book. Experience serving at Mass required.', needed: 4 },
+  { role: 'Thurifer', description: 'Only if incense is used. Experienced servers only.', needed: 1 },
+  ...(bishop ? [
+    { role: 'Mitre bearer', description: 'Bishop-presided Mass. Experienced servers only.', needed: 1 },
+    { role: 'Crosier bearer', description: 'Bishop-presided Mass. Experienced servers only.', needed: 1 },
+  ] : []),
+  { role: 'Sacristan', description: 'Prepares vessels, linens, books and vestments; cleans up after Mass.', needed: 2 },
+  { role: 'Extraordinary Minister of Holy Communion', description: 'Only as needed and authorized; must be commissioned in your parish.', needed: 6 },
+  { role: 'Gift bearer', description: 'Brings up the bread and wine at the Preparation of the Gifts.', needed: 2 },
+  { role: 'Usher / hospitality', description: 'Seating, Communion flow, collection of worship aids.', needed: 6 },
+  { role: 'Choir / musician', description: 'Singers and instrumentalists; rehearsal attendance required.', needed: 8 },
+  { role: 'Creativity & decor', description: 'Altar surroundings, flowers and space set-up within liturgical norms.', needed: 3 },
+  { role: 'Sound / AV', description: 'Microphones, sound check and livestream support.', needed: 1 },
+];
+
+const adoration = [
+  { role: 'Adoration prayer team', description: 'Leads prayer and silence during Eucharistic Adoration (the ordained minister exposes and reposes).', needed: 4 },
+  { role: 'Adoration music', description: 'Music ministry for Adoration.', needed: 3 },
+];
+
+const qurbana = [
+  { role: 'Reader', description: 'Proclaims the readings. Familiarity with the Syro-Malabar order preferred.', needed: 2 },
+  { role: 'Altar server (madbaha)', description: 'Experience serving the Holy Qurbana required.', needed: 4 },
+  { role: 'Sacristan', description: 'Prepares the sanctuary, vessels and vestments with the Syro-Malabar clergy.', needed: 2 },
+  { role: 'Choir / musician', description: 'Qurbana choir; Malayalam and/or English.', needed: 8 },
+  { role: 'Usher / hospitality', description: 'Seating and Communion flow.', needed: 6 },
+  { role: 'Creativity & decor', description: 'Sanctuary decor appropriate to the rite.', needed: 3 },
+  { role: 'Sound / AV', description: 'Microphones, sound check and livestream support.', needed: 1 },
+];
+
+module.exports = {
+  settings: {
+    site_title: 'UPSTREAM Liturgy',
+    site_tagline: 'Jesus Youth USA 25th Jubilee Conference · December 29, 2026 – January 2, 2027 · Ridgecrest Conference Center, NC',
+    home_intro: 'Welcome! This is the home for all the Masses, the Holy Qurbana, Adoration and Confessions at UPSTREAM. Browse each celebration below, then sign up to serve. Every assignment is confirmed individually by the liturgy team, and you will receive an orientation before you arrive.',
+    resources: 'Overall liturgical coordinator: Deacon Dony\n\nWhat to expect after you sign up:\n- A coordinator reviews your sign-up and confirms your role.\n- You will be invited to an online orientation in December.\n- Please arrive at your rehearsal on time and in appropriate attire.\n\nExtraordinary Ministers of Holy Communion serve only as needed and must already be commissioned in their home parish.\n\nAll assignments remain subject to confirmation and applicable liturgical norms.',
+    contact_email: '',
+  },
+  events: [
+    {
+      slug: 'dec-29-opening-mass',
+      title: 'Opening Mass',
+      subtitle: 'Thanksgiving for 25 years of Jesus Youth (theme under review)',
+      event_date: '2026-12-29',
+      start_time: 'TBD',
+      location: LOCATION,
+      rite: 'Roman',
+      liturgical_day: 'Fifth Day within the Octave of Christmas',
+      color: 'White',
+      celebrant: 'To be confirmed: Bishop Dumas, Bishop Alex, or Fr. Bitaju',
+      homilist: 'Fr. Thomas Pulickal',
+      readings: '1 John 2:3-11 · Psalm 96:1-2a, 2b-3, 5b-6 · Luke 2:22-35 (Lectionary 202)',
+      notes: 'Proper texts of the day unless otherwise approved.',
+      slots: romanMinistries(true),
+    },
+    {
+      slug: 'dec-30-mass',
+      title: 'Roman Rite Mass',
+      subtitle: 'Followed by Eucharistic Adoration',
+      event_date: '2026-12-30',
+      start_time: 'TBD',
+      location: LOCATION,
+      rite: 'Roman',
+      liturgical_day: 'Sixth Day within the Octave of Christmas',
+      color: 'White',
+      celebrant: 'Bishop Earl Fernandes',
+      homilist: 'Bishop Earl Fernandes',
+      readings: '1 John 2:12-17 · Psalm 96:7-8a, 8b-9, 10 · Luke 2:36-40 (Lectionary 203)',
+      adoration: 'Leads: Deacon Dony and Fr. Simon Lobo · Exposition: Fr. Terrance · Time and place TBD',
+      slots: [...romanMinistries(true), ...adoration],
+    },
+    {
+      slug: 'dec-31-holy-qurbana',
+      title: 'Syro-Malabar Holy Qurbana',
+      subtitle: 'Followed by Eucharistic Adoration',
+      event_date: '2026-12-31',
+      start_time: 'TBD',
+      location: LOCATION,
+      rite: 'Syro-Malabar',
+      liturgical_day: 'Per the Syro-Malabar calendar',
+      color: '',
+      celebrant: 'Fr. Mathew Jacob',
+      homilist: 'Fr. Stephen DeLacy (ADOP)',
+      readings: 'To be provided by the Syro-Malabar clergy',
+      adoration: 'Leads: Jesus Youth of America leader (Sunil N. / Sindhu) and Raiju Varghese · Exposition: Fr. Rajeev / Fr. Kevin · Time and place TBD',
+      notes: 'Rite-specific requirements coordinated with the Syro-Malabar clergy.',
+      slots: [...qurbana, ...adoration],
+    },
+    {
+      slug: 'jan-1-mary-mother-of-god',
+      title: 'Solemnity of Mary, the Holy Mother of God',
+      subtitle: 'Adoration / anointing prayer to follow (details TBD)',
+      event_date: '2027-01-01',
+      start_time: 'TBD',
+      location: LOCATION,
+      rite: 'Roman',
+      liturgical_day: 'Solemnity of Mary, the Holy Mother of God',
+      color: 'White',
+      celebrant: 'To be confirmed: Bishop Dumas or Bishop Alex',
+      homilist: 'TBD',
+      readings: 'Numbers 6:22-27 · Psalm 67:2-3, 5, 6, 8 · Galatians 4:4-7 · Luke 2:16-21 (Lectionary 18)',
+      notes: 'Proper texts of the Solemnity. Gloria and Creed.',
+      slots: [...romanMinistries(true), ...adoration],
+    },
+    {
+      slug: 'jan-2-travelers-mass',
+      title: 'Travelers Mass',
+      subtitle: 'Sending forth in mission (theme under review)',
+      event_date: '2027-01-02',
+      start_time: 'TBD',
+      location: LOCATION,
+      rite: 'Roman',
+      liturgical_day: 'Memorial of Saints Basil the Great and Gregory Nazianzen',
+      color: 'White',
+      celebrant: 'TBD',
+      homilist: 'TBD',
+      readings: '1 John 2:22-28 · Psalm 98:1, 2-3ab, 3cd-4 · John 1:19-28 (Lectionary 205), unless another formulary is approved',
+      slots: romanMinistries(false),
+    },
+  ],
+};

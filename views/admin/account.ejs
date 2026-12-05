@@ -1,0 +1,15 @@
+<%- include('../partials/head') %>
+<main class="container mt-4" style="max-width:520px">
+  <h1 class="h2 mb-3">My account</h1>
+  <div class="card p-4">
+    <p class="small muted"><%= user.name %> · <%= user.email %> · <%= user.role %></p>
+    <form method="post" action="/admin/account">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="mb-2"><label class="form-label small">Current password</label><input class="form-control" type="password" name="current_password" autocomplete="current-password" required></div>
+      <div class="mb-2"><label class="form-label small">New password (10+ characters)</label><input class="form-control" type="password" name="new_password" minlength="10" autocomplete="new-password" required></div>
+      <div class="mb-3"><label class="form-label small">Confirm new password</label><input class="form-control" type="password" name="confirm_password" minlength="10" autocomplete="new-password" required></div>
+      <button class="btn btn-navy">Change password</button>
+    </form>
+  </div>
+</main>
+<%- include('../partials/foot') %>

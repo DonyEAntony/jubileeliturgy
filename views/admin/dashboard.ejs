@@ -1,0 +1,76 @@
+<%- include('../partials/head') %>
+<main class="container mt-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <h1 class="h2 mb-0">Liturgy dashboard</h1>
+    <div class="legend"><span><i style="background:var(--ok)"></i>Confirmed</span><span><i style="background:#e0b357"></i>Pending review</span><span><i style="background:#ece9e1"></i>Open</span></div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="stat"><div class="n"><%= totals.needed %></div><div class="l">Places needed</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat"><div class="n" style="color:var(--ok)"><%= totals.confirmed %></div><div class="l">Confirmed</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat"><div class="n" style="color:var(--wait)"><%= totals.pending %></div><div class="l">Awaiting review</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat"><div class="n"><%= totals.open %></div><div class="l">Still open · <%= volunteers %> volunteers</div></div></div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <% events.forEach(ev => { %>
+      <div class="card p-3 p-md-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <div class="section-title"><%= fmtShort(ev.event_date) %> · <%= ev.rite === 'Roman' ? 'Roman Rite' : ev.rite %><%= ev.published ? '' : ' · DRAFT' %></div>
+            <h2 class="h4 mb-0"><%= ev.title %></h2>
+          </div>
+          <div class="d-flex gap-2">
+            <a class="btn btn-sm btn-outline-secondary" href="/admin/events/<%= ev.id %>/runsheet">Run sheet</a>
+            <a class="btn btn-sm btn-navy" href="/admin/events/<%= ev.id %>">Manage</a>
+          </div>
+        </div>
+        <div class="small muted mb-3">Celebrant: <%= ev.celebrant || 'TBD' %> · Homilist: <%= ev.homilist || 'TBD' %> · <%= ev.start_time || 'TBD' %></div>
+        <div class="table-responsive">
+          <table class="table table-sm table-roster mb-0">
+            <thead class="small muted"><tr><th>Role</th><th class="text-end">Need</th><th class="text-end">Conf.</th><th class="text-end">Pend.</th><th class="text-end">Open</th><th style="width:28%"></th></tr></thead>
+            <tbody>
+            <% ev.slots.forEach(s => { %>
+              <tr>
+                <td><a href="/admin/events/<%= ev.id %>#slot-<%= s.id %>" class="text-reset"><%= s.role %></a><% if (!s.open_signup) { %> <span class="badge text-bg-light">invite</span><% } %></td>
+                <td class="text-end"><%= s.needed %></td>
+                <td class="text-end" style="color:var(--ok)"><%= s.confirmed || '' %></td>
+                <td class="text-end" style="color:var(--wait)"><%= s.pending || '' %></td>
+                <td class="text-end fw-semibold <%= s.open ? '' : (s.pending ? '' : 'text-success') %>" <% if (!s.open && s.pending) { %>style="color:var(--wait)" title="Filled, but some sign-ups still need review"<% } %>><%= s.open || (s.pending ? 'review' : '✓') %></td>
+                <td><%- include('../partials/fill', { needed: s.needed, confirmed: s.confirmed, pending: s.pending }) %></td>
+              </tr>
+            <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <% }) %>
+
+      <div class="card p-3 p-md-4">
+        <h2 class="h5">Add a celebration</h2>
+        <form method="post" action="/admin/events/new" class="row g-2 align-items-end">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="col-md-5"><label class="form-label small" for="nt">Title</label><input class="form-control" id="nt" name="title" placeholder="e.g. Penance service" required></div>
+          <div class="col-md-3"><label class="form-label small" for="nd">Date</label><input class="form-control" id="nd" type="date" name="event_date" value="2026-12-29" min="2026-12-29" max="2027-01-02" required></div>
+          <div class="col-md-2"><label class="form-label small" for="nr">Rite</label><select class="form-select" id="nr" name="rite"><option>Roman</option><option>Syro-Malabar</option><option>Other</option></select></div>
+          <div class="col-md-2"><button class="btn btn-outline-secondary w-100">Create draft</button></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card p-3 p-md-4">
+        <h2 class="h5">Latest sign-ups</h2>
+        <% if (!recent.length) { %><p class="muted small mb-0">No sign-ups yet. Share the sign-up link: <strong>/signup</strong></p><% } %>
+        <% recent.forEach(r => { %>
+          <div class="slot-row small">
+            <div class="d-flex justify-content-between"><strong><%= r.name %></strong><span class="badge-status status-<%= r.status %>"><%= r.status %></span></div>
+            <a class="muted" href="/admin/events/<%= r.event_id %>"><%= r.role %> · <%= fmtShort(r.event_date) %></a>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/foot') %>

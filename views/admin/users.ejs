@@ -1,0 +1,33 @@
+<%- include('../partials/head') %>
+<main class="container mt-4" style="max-width:900px">
+  <h1 class="h2 mb-3">Coordinators</h1>
+  <div class="card mb-4">
+    <table class="table mb-0 align-middle">
+      <thead class="table-light"><tr><th>Name</th><th>Email</th><th>Access</th><th></th></tr></thead>
+      <tbody>
+      <% users.forEach(u => { %>
+        <tr>
+          <td><%= u.name %></td><td><%= u.email %></td>
+          <td><span class="badge <%= u.role === 'admin' ? 'text-bg-dark' : 'text-bg-light' %>"><%= u.role %></span></td>
+          <td class="text-end"><% if (u.id !== user.id) { %>
+            <form method="post" action="/admin/users/<%= u.id %>/delete" data-confirm="Remove <%= u.name %>'s access?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Remove</button></form>
+          <% } %></td>
+        </tr>
+      <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <div class="card p-4">
+    <h2 class="h5">Add a coordinator</h2>
+    <p class="small muted">Coordinators can edit celebrations and roles and confirm volunteers. Admins can also manage coordinators, site text and deletions.</p>
+    <form method="post" action="/admin/users" class="row g-2 align-items-end">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="col-md-4"><label class="form-label small">Name</label><input class="form-control" name="name" placeholder="e.g. Music lead" required></div>
+      <div class="col-md-4"><label class="form-label small">Email</label><input class="form-control" type="email" name="email" required></div>
+      <div class="col-md-4"><label class="form-label small">Temporary password (10+ characters)</label><input class="form-control" type="text" name="password" minlength="10" autocomplete="new-password" required></div>
+      <div class="col-md-4"><label class="form-label small">Access</label><select class="form-select" name="role"><option value="coordinator">Coordinator</option><option value="admin">Admin</option></select></div>
+      <div class="col-md-8 text-end"><button class="btn btn-navy">Add coordinator</button></div>
+    </form>
+  </div>
+</main>
+<%- include('../partials/foot') %>

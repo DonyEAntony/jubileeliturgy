@@ -1,0 +1,38 @@
+<%- include('partials/head') %>
+<main class="container mt-4" style="max-width:820px">
+  <% if (isNew) { %>
+    <div class="card p-4 mb-4" style="border-color:var(--gold)">
+      <h1 class="h3 mb-2">Thank you, <%= v.name.split(' ')[0] %>!</h1>
+      <p class="mb-2">We've received your sign-up. A coordinator will review it and confirm your roles.</p>
+      <p class="mb-0 small"><strong>Bookmark this page.</strong> It's your private link to check your status or cancel a role. Don't share it.</p>
+    </div>
+  <% } else { %>
+    <h1 class="h3 mb-3">Your sign-up</h1>
+  <% } %>
+
+  <div class="card p-4">
+    <div class="muted small mb-3"><%= v.name %> · <%= v.email %> · <%= v.community %></div>
+    <% if (!signups.length) { %>
+      <p class="mb-0">You have no roles at the moment. <a href="/signup">Sign up for a role</a>.</p>
+    <% } %>
+    <% signups.forEach(s => { %>
+      <div class="slot-row d-flex justify-content-between align-items-center gap-3">
+        <div>
+          <div class="fw-semibold"><%= s.role %></div>
+          <div class="small muted"><a href="/events/<%= s.slug %>"><%= fmtShort(s.event_date) %> · <%= s.title %></a><%= s.start_time && s.start_time !== 'TBD' ? ' · ' + s.start_time : '' %></div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge-status status-<%= s.status %>"><%= s.status === 'pending' ? 'Awaiting confirmation' : s.status === 'confirmed' ? 'Confirmed' : 'Not needed' %></span>
+          <% if (s.status !== 'declined') { %>
+          <form method="post" action="/my/<%= v.token %>/cancel/<%= s.id %>" data-confirm="Cancel this role?">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <button class="btn btn-sm btn-outline-secondary">Cancel</button>
+          </form>
+          <% } %>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+  <p class="mt-3"><a href="/signup">Sign up for more roles</a></p>
+</main>
+<%- include('partials/foot') %>

@@ -1,0 +1,60 @@
+<%- include('partials/head') %>
+<section class="hero py-4">
+  <div class="container">
+    <a href="/" class="text-white-50 small text-decoration-none">← All celebrations</a>
+    <div class="tagline mt-2"><%= fmtDate(ev.event_date) %><%= ev.start_time ? ' · ' + ev.start_time : '' %></div>
+    <h1 class="mb-1"><%= ev.title %></h1>
+    <% if (ev.subtitle) { %><p class="lead mb-0"><%= ev.subtitle %></p><% } %>
+    <% if (!ev.published) { %><span class="badge bg-warning text-dark mt-2">Draft: only coordinators can see this</span><% } %>
+  </div>
+</section>
+
+<main class="container mt-4">
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="card p-4">
+        <dl class="dl mb-0">
+          <dt>Rite</dt><dd><%= ev.rite === 'Roman' ? 'Roman Rite' : ev.rite %></dd>
+          <% if (ev.liturgical_day) { %><dt>Liturgical day</dt><dd><% if (ev.color) { %><span class="lit-dot lit-<%= ev.color.toLowerCase() %>"></span><% } %><%= ev.liturgical_day %><%= ev.color ? ' · ' + ev.color : '' %></dd><% } %>
+          <dt>Time and place</dt><dd><%= ev.start_time || 'TBD' %> · <%= ev.location || 'TBD' %></dd>
+          <dt>Celebrant</dt><dd><%= ev.celebrant || 'TBD' %></dd>
+          <dt>Homilist</dt><dd><%= ev.homilist || 'TBD' %></dd>
+          <% if (ev.concelebrants) { %><dt>Concelebrants</dt><dd><%= ev.concelebrants %></dd><% } %>
+          <% if (ev.deacons) { %><dt>Deacon(s)</dt><dd><%= ev.deacons %></dd><% } %>
+          <% if (ev.mc) { %><dt>Master of ceremonies</dt><dd><%= ev.mc %></dd><% } %>
+          <% if (ev.readings) { %><dt>Readings</dt><dd><%= ev.readings %></dd><% } %>
+          <% if (ev.rehearsal) { %><dt>Rehearsal</dt><dd><%= ev.rehearsal %></dd><% } %>
+          <% if (ev.adoration) { %><dt>Eucharistic Adoration</dt><dd><%= ev.adoration %></dd><% } %>
+          <% if (ev.notes) { %><dt>Notes</dt><dd class="mb-0"><%- textBlock(ev.notes) %></dd><% } %>
+        </dl>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+          <h2 class="h4 mb-0">Ways to serve</h2>
+          <a class="btn btn-gold" href="/signup?event=<%= ev.slug %>#ev-<%= ev.slug %>">Sign up for this celebration</a>
+        </div>
+        <div class="legend mb-2"><span><i style="background:var(--ok)"></i>Confirmed</span><span><i style="background:#e0b357"></i>Pending</span><span><i style="background:#ece9e1"></i>Open</span></div>
+        <% ev.slots.forEach(s => { %>
+          <div class="slot-row">
+            <div class="d-flex justify-content-between gap-3">
+              <div>
+                <div class="fw-semibold"><%= s.role %></div>
+                <% if (s.description) { %><div class="small muted"><%= s.description %></div><% } %>
+              </div>
+              <div class="text-end small text-nowrap">
+                <% if (!s.open_signup) { %><span class="muted">By invitation</span>
+                <% } else if (s.open > 0) { %><strong><%= s.open %></strong> open
+                <% } else { %><span class="text-success fw-semibold">Full</span><% } %>
+                <div class="muted"><%= s.taken %> / <%= s.needed %></div>
+              </div>
+            </div>
+            <div class="mt-2"><%- include('partials/fill', { needed: s.needed, confirmed: s.confirmed, pending: s.pending }) %></div>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('partials/foot') %>

@@ -1,0 +1,5 @@
+<% const _n = Math.max(needed, confirmed + pending, 1); %>
+<div class="fill" role="img" aria-label="<%= confirmed %> confirmed, <%= pending %> pending, of <%= needed %> needed">
+  <div class="c" style="width:<%= (confirmed / _n * 100).toFixed(1) %>%"></div>
+  <div class="p" style="width:<%= (pending / _n * 100).toFixed(1) %>%"></div>
+</div>

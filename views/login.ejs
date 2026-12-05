@@ -1,0 +1,15 @@
+<%- include('partials/head') %>
+<main class="container mt-5" style="max-width:440px">
+  <div class="card p-4">
+    <h1 class="h3 mb-3">Coordinator login</h1>
+    <form method="post" action="/login">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="next" value="<%= next %>">
+      <div class="mb-3"><label class="form-label" for="email">Email</label><input class="form-control" id="email" name="email" type="email" autocomplete="username" required></div>
+      <div class="mb-3"><label class="form-label" for="password">Password</label><input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required></div>
+      <button class="btn btn-navy w-100">Log in</button>
+    </form>
+    <p class="small muted mt-3 mb-0">Need access? Ask the overall liturgical coordinator to add you.</p>
+  </div>
+</main>
+<%- include('partials/foot') %>

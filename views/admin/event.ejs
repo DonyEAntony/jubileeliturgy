@@ -1,0 +1,139 @@
+<%- include('../partials/head') %>
+<% const field = (name, label, opts = {}) => { %>
+  <div class="<%= opts.col || 'col-md-6' %>">
+    <label class="form-label small" for="f-<%= name %>"><%= label %></label>
+    <% if (opts.area) { %>
+      <textarea class="form-control" id="f-<%= name %>" name="<%= name %>" rows="<%= opts.rows || 2 %>"><%= ev[name] || '' %></textarea>
+    <% } else { %>
+      <input class="form-control" id="f-<%= name %>" name="<%= name %>" type="<%= opts.type || 'text' %>" value="<%= ev[name] || '' %>" <%= opts.req ? 'required' : '' %>>
+    <% } %>
+  </div>
+<% } %>
+<main class="container mt-4">
+  <a href="/admin" class="small">← Dashboard</a>
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mt-2 mb-3">
+    <div>
+      <div class="section-title"><%= fmtDate(ev.event_date) %></div>
+      <h1 class="h2 mb-0"><%= ev.title %> <% if (!ev.published) { %><span class="badge bg-warning text-dark fs-6 align-middle">Draft</span><% } %></h1>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary" href="/events/<%= ev.slug %>" target="_blank" rel="noopener">Public page</a>
+      <a class="btn btn-navy" href="/admin/events/<%= ev.id %>/runsheet">Run sheet</a>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-xl-7 order-xl-2" id="roles">
+      <div class="card p-3 p-md-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <h2 class="h4 mb-0">Roles and volunteers</h2>
+          <span class="small muted"><%= ev.totals.confirmed %> confirmed · <%= ev.totals.pending %> pending · <%= ev.totals.open %> open</span>
+        </div>
+        <% ev.slots.forEach(s => { %>
+          <div class="slot-row" id="slot-<%= s.id %>">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <span class="fw-semibold"><%= s.role %></span>
+                <span class="small muted ms-1"><%= s.confirmed %>/<%= s.needed %> confirmed<%= s.pending ? ', ' + s.pending + ' pending' : '' %></span>
+                <% if (!s.open_signup) { %><span class="badge text-bg-light ms-1">not on public form</span><% } %>
+              </div>
+              <button class="btn btn-sm btn-link p-0" type="button" data-bs-toggle="collapse" data-bs-target="#edit-<%= s.id %>">Edit role</button>
+            </div>
+            <div class="mt-2 mb-2" style="max-width:320px"><%- include('../partials/fill', { needed: s.needed, confirmed: s.confirmed, pending: s.pending }) %></div>
+
+            <div class="collapse" id="edit-<%= s.id %>">
+              <form method="post" action="/admin/slots/<%= s.id %>" class="row g-2 align-items-end bg-light rounded p-2 mb-2">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <div class="col-md-4"><label class="form-label small">Role</label><input class="form-control form-control-sm" name="role" value="<%= s.role %>"></div>
+                <div class="col-md-2"><label class="form-label small">Needed</label><input class="form-control form-control-sm" type="number" min="0" name="needed" value="<%= s.needed %>"></div>
+                <div class="col-md-6"><label class="form-label small">Description</label><input class="form-control form-control-sm" name="description" value="<%= s.description || '' %>"></div>
+                <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="open_signup" value="1" id="os-<%= s.id %>" <%= s.open_signup ? 'checked' : '' %>><label class="form-check-label small" for="os-<%= s.id %>">Show on public sign-up form</label></div></div>
+                <div class="col-md-6 text-end"><button class="btn btn-sm btn-navy">Save role</button></div>
+              </form>
+              <form method="post" action="/admin/slots/<%= s.id %>/delete" class="text-end mb-2" data-confirm="Remove this role<%= s.signups.length ? ' and its ' + s.signups.length + ' sign-up(s)' : '' %>?">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <button class="btn btn-sm btn-outline-danger">Remove role</button>
+              </form>
+            </div>
+
+            <% if (!s.signups.length) { %><div class="small muted">No sign-ups yet.</div><% } %>
+            <% s.signups.forEach(g => { %>
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-top small">
+                <div>
+                  <strong><%= g.name %></strong><% if (g.willing_to_lead) { %> <span class="badge text-bg-light">will lead</span><% } %>
+                  <div class="muted"><a href="mailto:<%= g.email %>"><%= g.email %></a> · <%= g.phone %> · <%= g.community %><%= g.state ? ', ' + g.state : '' %></div>
+                  <% if (g.experience) { %><div class="muted fst-italic"><%= g.experience %></div><% } %>
+                  <% if (g.coordinator_note) { %><div>Note: <%= g.coordinator_note %></div><% } %>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                  <form method="post" action="/admin/signups/<%= g.id %>/status">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>">
+                    <input type="hidden" name="coordinator_note" value="<%= g.coordinator_note || '' %>">
+                    <select class="form-select form-select-sm badge-status status-<%= g.status %>" name="status" data-autosubmit aria-label="Status for <%= g.name %>">
+                      <% ['pending', 'confirmed', 'declined'].forEach(st => { %><option value="<%= st %>" <%= g.status === st ? 'selected' : '' %>><%= st[0].toUpperCase() + st.slice(1) %></option><% }) %>
+                    </select>
+                  </form>
+                  <form method="post" action="/admin/signups/<%= g.id %>/delete" data-confirm="Remove <%= g.name %> from <%= s.role %>?">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>">
+                    <button class="btn btn-sm btn-outline-secondary" title="Remove" aria-label="Remove <%= g.name %>">✕</button>
+                  </form>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        <% }) %>
+      </div>
+
+      <div class="card p-3 p-md-4">
+        <h2 class="h5">Add a role</h2>
+        <form method="post" action="/admin/events/<%= ev.id %>/slots" class="row g-2 align-items-end">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="col-md-5"><label class="form-label small">Role</label><input class="form-control" name="role" placeholder="e.g. Cross bearer" required></div>
+          <div class="col-md-2"><label class="form-label small">Needed</label><input class="form-control" type="number" min="0" name="needed" value="1"></div>
+          <div class="col-md-5"><label class="form-label small">Description</label><input class="form-control" name="description"></div>
+          <div class="col-md-8"><div class="form-check"><input class="form-check-input" type="checkbox" name="open_signup" value="1" id="os-new" checked><label class="form-check-label small" for="os-new">Show on public sign-up form</label></div></div>
+          <div class="col-md-4 text-end"><button class="btn btn-navy">Add role</button></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-xl-5 order-xl-1">
+      <div class="card p-3 p-md-4">
+        <h2 class="h4">Celebration details</h2>
+        <form method="post" action="/admin/events/<%= ev.id %>" class="row g-2">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <% field('title', 'Title', { col: 'col-12', req: true }) %>
+          <% field('subtitle', 'Subtitle / theme', { col: 'col-12' }) %>
+          <% field('event_date', 'Date', { type: 'date', req: true }) %>
+          <% field('start_time', 'Start time') %>
+          <% field('location', 'Room / location', { col: 'col-12' }) %>
+          <div class="col-md-6"><label class="form-label small" for="f-rite">Rite</label>
+            <select class="form-select" id="f-rite" name="rite"><% ['Roman', 'Syro-Malabar', 'Other'].forEach(r => { %><option <%= ev.rite === r ? 'selected' : '' %>><%= r %></option><% }) %></select></div>
+          <div class="col-md-6"><label class="form-label small" for="f-color">Liturgical color</label>
+            <select class="form-select" id="f-color" name="color"><% ['', 'White', 'Red', 'Green', 'Violet', 'Rose', 'Gold', 'Black'].forEach(c => { %><option value="<%= c %>" <%= (ev.color || '') === c ? 'selected' : '' %>><%= c || '—' %></option><% }) %></select></div>
+          <% field('liturgical_day', 'Liturgical day', { col: 'col-12' }) %>
+          <% field('celebrant', 'Principal celebrant', { col: 'col-12' }) %>
+          <% field('homilist', 'Homilist', { col: 'col-12' }) %>
+          <% field('concelebrants', 'Concelebrants', { col: 'col-12' }) %>
+          <% field('deacons', 'Deacon(s)') %>
+          <% field('mc', 'Master of ceremonies') %>
+          <% field('readings', 'Readings', { col: 'col-12', area: true }) %>
+          <% field('rehearsal', 'Rehearsal (time and place)', { col: 'col-12' }) %>
+          <% field('adoration', 'Eucharistic Adoration', { col: 'col-12', area: true }) %>
+          <% field('notes', 'Public notes', { col: 'col-12', area: true, rows: 3 }) %>
+          <% field('plan_url', 'Planning form link (https://…, coordinators only)', { col: 'col-12' }) %>
+          <% if (ev.plan_url) { %><div class="col-12 small"><a href="<%= ev.plan_url %>" target="_blank" rel="noopener">Open planning form ↗</a></div><% } %>
+          <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" name="published" value="1" id="pub" <%= ev.published ? 'checked' : '' %>><label class="form-check-label" for="pub">Published (visible on the public site and sign-up form)</label></div></div>
+          <div class="col-12 text-end"><button class="btn btn-navy">Save details</button></div>
+        </form>
+        <% if (user.role === 'admin') { %>
+        <form method="post" action="/admin/events/<%= ev.id %>/delete" class="mt-3 text-end" data-confirm="Delete this celebration, all its roles and sign-ups? This cannot be undone.">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <button class="btn btn-sm btn-outline-danger">Delete celebration</button>
+        </form>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/foot') %>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title ? title + ' · ' : '' %><%= settings.site_title %></title>
+  <meta name="description" content="<%= settings.site_tagline %>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link href="/static/vendor/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/style.css" rel="stylesheet">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="site-head no-print">
+  <nav class="container d-flex flex-wrap align-items-center justify-content-between py-2 gap-2">
+    <a class="brand" href="/"><span class="cross">✠</span><%= settings.site_title %></a>
+    <div class="d-flex flex-wrap align-items-center gap-1">
+      <a class="nav-link <%= path === '/' ? 'active' : '' %>" href="/">Celebrations</a>
+      <a class="nav-link <%= path === '/resources' ? 'active' : '' %>" href="/resources">Resources</a>
+      <% if (user) { %>
+        <a class="nav-link <%= path.startsWith('/admin') ? 'active' : '' %>" href="/admin">Dashboard</a>
+        <form method="post" action="/logout" class="d-inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="nav-link btn btn-link">Log out</button></form>
+      <% } else { %>
+        <a class="nav-link" href="/login">Coordinators</a>
+      <% } %>
+      <a class="btn btn-gold btn-sm ms-2" href="/signup">Sign up to serve</a>
+    </div>
+  </nav>
+  <% if (user && path.startsWith('/admin')) { %>
+  <div style="background:rgba(0,0,0,.18)">
+    <div class="container d-flex flex-wrap gap-1 py-1 small">
+      <a class="nav-link <%= path === '/admin' || path === '/admin/' ? 'active' : '' %>" href="/admin">Overview</a>
+      <a class="nav-link <%= path.startsWith('/admin/volunteers') ? 'active' : '' %>" href="/admin/volunteers">Volunteers</a>
+      <a class="nav-link" href="/admin/export.csv">Export CSV</a>
+      <% if (user.role === 'admin') { %>
+        <a class="nav-link <%= path.startsWith('/admin/users') ? 'active' : '' %>" href="/admin/users">Coordinators</a>
+        <a class="nav-link <%= path.startsWith('/admin/settings') ? 'active' : '' %>" href="/admin/settings">Site text</a>
+        <a class="nav-link" href="/admin/backup">Backup</a>
+      <% } %>
+      <a class="nav-link ms-auto <%= path.startsWith('/admin/account') ? 'active' : '' %>" href="/admin/account"><%= user.name %></a>
+    </div>
+  </div>
+  <% } %>
+</header>
+<% if (flash) { %>
+  <div class="container mt-3"><div class="alert alert-<%= flash.type %> mb-0" role="alert"><%= flash.msg %></div></div>
+<% } %>

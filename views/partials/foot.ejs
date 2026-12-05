@@ -1,0 +1,10 @@
+<footer class="site-foot mt-5 py-4 no-print">
+  <div class="container d-flex flex-wrap justify-content-between gap-2">
+    <span><%= settings.site_tagline %></span>
+    <% if (settings.contact_email) { %><a href="mailto:<%= settings.contact_email %>"><%= settings.contact_email %></a><% } %>
+  </div>
+</footer>
+<script src="/static/vendor/bootstrap.bundle.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
