@@ -67,6 +67,7 @@
           <div class="col-4"><div class="stat p-2"><div class="n" style="font-size:1.5rem"><%= pool.general %></div><div class="l">Common</div></div></div>
           <div class="col-4"><div class="stat p-2"><div class="n" style="font-size:1.5rem;color:var(--wait)"><%= pool.unassigned %></div><div class="l">Unassigned</div></div></div>
         </div>
+        <div class="small muted mb-1"><%= pool.accounts %> volunteer accounts · <%= pool.total %> signed up to serve</div>
         <% if (pool.unassigned) { %><a class="small" href="/admin/volunteers?unassigned=1">See who still needs an assignment →</a><% } %>
         <table class="table table-sm small mt-3 mb-0">
           <thead class="muted"><tr><th>Ministry</th><th class="text-end" title="Volunteers who asked for this ministry">Pool</th><th class="text-end" title="Places across all celebrations">Places</th></tr></thead>
@@ -85,11 +86,11 @@
 
       <div class="card p-3 p-md-4">
         <h2 class="h5">Newest volunteers</h2>
-        <% if (!recent.length) { %><p class="muted small mb-0">No one yet. Share <strong>/signup</strong> and <strong>/lectors</strong>.</p><% } %>
+        <% if (!recent.length) { %><p class="muted small mb-0">No one yet. Share <strong>/signup</strong> and <strong>/lectors</strong>. Volunteers create an account first.</p><% } %>
         <% recent.forEach(r => { %>
           <div class="slot-row small d-flex justify-content-between">
             <div><strong><%= r.name %></strong><div class="muted"><%= r.community %></div></div>
-            <span class="badge text-bg-light align-self-start"><%= r.kind === 'lector' ? 'Lector' : 'Common' %></span>
+            <span class="badge text-bg-light align-self-start"><%= [r.lector ? 'Lector' : '', r.interests.length ? 'Common' : ''].filter(Boolean).join(' + ') || 'Registered' %></span>
           </div>
         <% }) %>
       </div>

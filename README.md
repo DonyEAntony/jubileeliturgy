@@ -9,12 +9,15 @@ Stack: Node.js 22.13+ (uses the built-in `node:sqlite`, so there are no native a
 **Public (no login)**
 - `/`: all celebrations with celebrant, homilist and how many places are still to fill
 - `/events/<slug>`: details for one celebration (time, room, readings, Adoration) and its ministries with fill bars. Names are never shown publicly.
-- `/signup`: **common sign-up** for altar servers and every other ministry. Volunteers choose the ministries they'd like and the celebrations they can be at. Nobody picks a specific Mass role.
-- `/lectors`: **lector sign-up**. Lectors give the celebrations they can be at.
-- `/my/<private-link>`: each volunteer's private page. It shows the assignments coordinators made, with **I'll be there** and **Can't make it** buttons.
 - `/resources`: an editable "what to expect" page
 
-**Coordinators (`/login`)**
+**Volunteers (account required; anyone can register at `/register`)**
+- `/signup`: **common sign-up** for altar servers and every other ministry. Volunteers choose ministries and the celebrations they can be at. Nobody picks a specific Mass role.
+- `/lectors`: **lector sign-up**. Lectors give the celebrations they can be at. One account can be in both pools.
+- `/me`, **My assignments**: the assignments coordinators made, with **I'll be there** and **Can't make it** buttons, a summary of what they signed up for, an option to leave a pool, and a password change
+- The site sends no email, so if a volunteer forgets their password an admin sets a temporary one under **Volunteers → Reset password**
+
+**Coordinators (same `/login` page; coordinator accounts are added by an admin)**
 - Dashboard: totals, a roster for each celebration, the **volunteer pool** (lectors, common, unassigned) and interest per ministry against places needed
 - Manage a celebration: edit details, add or edit roles (each role is filled from the **lector** or the **common** pool), and **Assign** people. The assign list ranks volunteers as "available and asked for this ministry", then "available, other ministries", then everyone else, and flags anyone already serving at that Mass.
 - Statuses: **Assigned** (awaiting the volunteer's reply), **Confirmed**, **Declined**

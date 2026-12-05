@@ -1,14 +1,14 @@
 <%- include('../partials/head') %>
 <main class="container mt-4">
   <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
-    <h1 class="h2 mb-0">Volunteer pool <span class="muted fs-5">(<%= vols.length %>)</span></h1>
+    <h1 class="h2 mb-0">Volunteers <span class="muted fs-5">(<%= vols.length %>)</span></h1>
     <a class="btn btn-outline-secondary btn-sm" href="/admin/volunteers.csv">Download pool CSV</a>
   </div>
 
   <form class="card p-3 mb-3 row g-2 mx-0 align-items-end" method="get">
     <div class="col-md-3"><label class="form-label small mb-1" for="fq">Search</label><input class="form-control form-control-sm" id="fq" name="q" value="<%= filters.term %>" placeholder="Name, email, community, state"></div>
     <div class="col-md-2"><label class="form-label small mb-1" for="fk">Pool</label>
-      <select class="form-select form-select-sm" id="fk" name="kind"><option value="">Both</option><option value="lector" <%= filters.kind === 'lector' ? 'selected' : '' %>>Lectors</option><option value="general" <%= filters.kind === 'general' ? 'selected' : '' %>>Common</option></select></div>
+      <select class="form-select form-select-sm" id="fk" name="kind"><option value="">All accounts</option><option value="lector" <%= filters.kind === 'lector' ? 'selected' : '' %>>Lectors</option><option value="general" <%= filters.kind === 'general' ? 'selected' : '' %>>Common</option><option value="none" <%= filters.kind === 'none' ? 'selected' : '' %>>Registered, not signed up</option></select></div>
     <div class="col-md-3"><label class="form-label small mb-1" for="fm">Ministry</label>
       <select class="form-select form-select-sm" id="fm" name="ministry"><option value="">Any</option><% ministries.forEach(m => { %><option <%= filters.ministry === m ? 'selected' : '' %>><%= m %></option><% }) %></select></div>
     <div class="col-md-2"><label class="form-label small mb-1" for="fe">Available for</label>
@@ -28,17 +28,22 @@
         <% vols.forEach(v => { %>
           <tr>
             <td>
-              <strong><%= v.name %></strong> <span class="badge text-bg-light"><%= v.kind === 'lector' ? 'Lector' : 'Common' %></span><% if (v.willing_to_lead) { %> <span class="badge text-bg-light">will lead</span><% } %>
+              <strong><%= v.name %></strong> <% if (v.lector) { %><span class="badge text-bg-light">Lector</span><% } %><% if (v.interests.length) { %> <span class="badge text-bg-light">Common</span><% } %><% if (!v.lector && !v.interests.length) { %><span class="badge text-bg-warning">Not signed up yet</span><% } %><% if (!v.password_hash) { %> <span class="badge text-bg-light" title="Signed up before accounts existed">no login</span><% } %><% if (v.willing_to_lead) { %> <span class="badge text-bg-light">will lead</span><% } %>
               <div class="muted"><%= v.community %><%= v.state ? ', ' + v.state : '' %></div>
               <div class="muted"><%= v.rite || '' %><%= v.languages ? ' · ' + v.languages : '' %></div>
             </td>
             <td><a href="mailto:<%= v.email %>"><%= v.email %></a><div><%= v.phone %></div><div class="muted"><%= v.arrival || '' %><%= v.departure ? ' → ' + v.departure : '' %></div></td>
-            <td style="max-width:200px"><%= v.kind === 'lector' ? 'Lector' : v.interests.join(', ') %></td>
+            <td style="max-width:200px"><%= [v.lector ? 'Lector' : '', ...v.interests].filter(Boolean).join(', ') || '—' %></td>
             <td class="text-nowrap"><% v.availEvents.forEach(e => { %><div><%= fmtShort(e.event_date) %></div><% }) %></td>
             <td style="max-width:240px"><% if (!v.n_active) { %><span style="color:var(--wait)" class="fw-semibold">Not yet</span><% } %><% (v.roles || '').split('; ').filter(Boolean).forEach(r => { %><div><%= r %></div><% }) %></td>
             <td style="max-width:260px"><%= v.experience %><% if (v.accessibility) { %><div class="text-danger">Access: <%= v.accessibility %></div><% } %><% if (v.notes) { %><div class="muted">Note: <%= v.notes %></div><% } %></td>
             <% if (user.role === 'admin') { %>
-            <td><form method="post" action="/admin/volunteers/<%= v.id %>/delete" data-confirm="Delete <%= v.name %> and all their assignments?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Delete</button></form></td>
+            <td style="min-width:190px">
+              <details class="mb-1"><summary class="small">Reset password</summary>
+                <form method="post" action="/admin/volunteers/<%= v.id %>/password" class="d-flex gap-1 mt-1"><input type="hidden" name="_csrf" value="<%= csrf %>"><input class="form-control form-control-sm" name="password" minlength="8" placeholder="Temporary password" autocomplete="off" required aria-label="Temporary password for <%= v.name %>"><button class="btn btn-sm btn-navy">Set</button></form>
+              </details>
+              <form method="post" action="/admin/volunteers/<%= v.id %>/delete" data-confirm="Delete <%= v.name %>'s account and all their assignments?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Delete</button></form>
+            </td>
             <% } %>
           </tr>
         <% }) %>
@@ -46,6 +51,6 @@
       </table>
     </div>
   </div>
-  <p class="small muted mt-2">To assign someone, open a celebration from the dashboard and use <strong>Assign</strong> under the role. Each volunteer's private link shows their assignments so they can accept.</p>
+  <p class="small muted mt-2">To assign someone, open a celebration from the dashboard and use <strong>Assign</strong> under the role. Volunteers see their assignments under <strong>My assignments</strong> when they log in, and can accept or decline there.</p>
 </main>
 <%- include('../partials/foot') %>

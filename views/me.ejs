@@ -1,0 +1,72 @@
+<%- include('partials/head') %>
+<main class="container mt-4" style="max-width:860px">
+  <h1 class="h2 mb-1">My assignments</h1>
+  <p class="muted mb-4"><%= v.name %> · <%= v.email %></p>
+
+  <% const inLector = !!v.lector, inCommon = interests.length > 0; %>
+  <% if (!inLector && !inCommon) { %>
+    <div class="card p-4 mb-4" style="border-color:var(--gold)">
+      <h2 class="h5">You haven't signed up to serve yet</h2>
+      <p class="mb-3">Choose how you'd like to serve. The liturgy team will then assign you, and your assignments will appear on this page.</p>
+      <div class="d-flex flex-wrap gap-2"><a class="btn btn-gold" href="/signup">Servers &amp; other ministries</a><a class="btn btn-outline-secondary" href="/lectors">Lector</a></div>
+    </div>
+  <% } %>
+
+  <div class="card p-4 mb-4">
+    <h2 class="h5">Assignments</h2>
+    <% if (!signups.length) { %>
+      <p class="muted mb-0"><%= inLector || inCommon ? "Nothing yet. Once the liturgy team assigns you, it will show here and you can confirm." : 'No assignments.' %></p>
+    <% } %>
+    <% signups.forEach(s => { %>
+      <div class="slot-row">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <div class="fw-semibold"><%= s.role %></div>
+            <div class="small muted"><a href="/events/<%= s.slug %>"><%= fmtShort(s.event_date) %> · <%= s.title %></a><%= s.start_time && s.start_time !== 'TBD' ? ' · ' + s.start_time : '' %><%= s.location ? ' · ' + s.location : '' %></div>
+            <% if (s.rehearsal) { %><div class="small">Rehearsal: <%= s.rehearsal %></div><% } %>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge-status status-<%= s.status %>"><%= s.status === 'pending' ? 'Please reply' : s.status === 'confirmed' ? 'Confirmed' : 'Declined' %></span>
+            <% if (s.status !== 'confirmed') { %>
+              <form method="post" action="/me/respond/<%= s.id %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="answer" value="accept"><button class="btn btn-sm btn-gold">I'll be there</button></form>
+            <% } %>
+            <% if (s.status !== 'declined') { %>
+              <form method="post" action="/me/respond/<%= s.id %>" data-confirm="Let the team know you can't serve in this role?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="answer" value="decline"><button class="btn btn-sm btn-outline-secondary">Can't make it</button></form>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-md-7">
+      <div class="card p-4 h-100">
+        <h2 class="h5">How I've signed up</h2>
+        <dl class="dl mb-0">
+          <dt>Servers &amp; other ministries</dt>
+          <dd><% if (inCommon) { %><%= interests.join(', ') %><% } else { %><span class="muted">Not signed up</span><% } %>
+            <div class="small mt-1"><a href="/signup"><%= inCommon ? 'Change' : 'Sign up' %></a><% if (inCommon) { %> · <form method="post" action="/me/leave" class="d-inline" data-confirm="Leave the volunteer pool?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="pool" value="general"><button class="btn btn-link btn-sm p-0 align-baseline text-secondary">Leave</button></form><% } %></div></dd>
+          <dt>Lector</dt>
+          <dd><%= inLector ? 'Yes' : '' %><% if (!inLector) { %><span class="muted">Not signed up</span><% } %>
+            <div class="small mt-1"><a href="/lectors"><%= inLector ? 'Change' : 'Sign up' %></a><% if (inLector) { %> · <form method="post" action="/me/leave" class="d-inline" data-confirm="Leave the lector pool?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="pool" value="lector"><button class="btn btn-link btn-sm p-0 align-baseline text-secondary">Leave</button></form><% } %></div></dd>
+          <dt>Available for</dt>
+          <dd class="mb-0"><% if (!availEvents.length) { %><span class="muted">—</span><% } %><% availEvents.forEach(e => { %><div><%= fmtShort(e.event_date) %> · <%= e.title %></div><% }) %></dd>
+        </dl>
+      </div>
+    </div>
+    <div class="col-md-5" id="account">
+      <div class="card p-4 h-100">
+        <h2 class="h5">Change password</h2>
+        <form method="post" action="/me/password">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="mb-2"><label class="form-label small" for="cp">Current password</label><input class="form-control" id="cp" type="password" name="current_password" autocomplete="current-password" required></div>
+          <div class="mb-2"><label class="form-label small" for="np">New password (8+ characters)</label><input class="form-control" id="np" type="password" name="new_password" minlength="8" autocomplete="new-password" required></div>
+          <div class="mb-3"><label class="form-label small" for="np2">Confirm new password</label><input class="form-control" id="np2" type="password" name="confirm_password" minlength="8" autocomplete="new-password" required></div>
+          <button class="btn btn-navy btn-sm">Change password</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('partials/foot') %>

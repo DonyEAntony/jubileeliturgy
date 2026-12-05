@@ -117,6 +117,14 @@ if (!hasColumn('slots', 'pool')) {
 if (!hasColumn('volunteers', 'kind')) db.exec("ALTER TABLE volunteers ADD COLUMN kind TEXT NOT NULL DEFAULT 'general'");
 if (!hasColumn('volunteers', 'interests')) db.exec("ALTER TABLE volunteers ADD COLUMN interests TEXT NOT NULL DEFAULT '[]'");     // JSON array of role names
 if (!hasColumn('volunteers', 'availability')) db.exec("ALTER TABLE volunteers ADD COLUMN availability TEXT NOT NULL DEFAULT '[]'"); // JSON array of event ids
+// Volunteer accounts: one row per person, who can be in the lector pool and/or the common pool.
+if (!hasColumn('volunteers', 'lector')) {
+  db.exec('ALTER TABLE volunteers ADD COLUMN lector INTEGER NOT NULL DEFAULT 0');
+  db.exec("UPDATE volunteers SET lector = 1, interests = '[]' WHERE kind = 'lector'"); // older versions stored lectors with interests ['Lector']
+}
+if (!hasColumn('volunteers', 'password_hash')) db.exec('ALTER TABLE volunteers ADD COLUMN password_hash TEXT');
+if (!hasColumn('volunteers', 'last_login')) db.exec('ALTER TABLE volunteers ADD COLUMN last_login TEXT');
+db.exec('CREATE INDEX IF NOT EXISTS idx_volunteers_email ON volunteers(email)');
 
 // ---- Seed on first run ----
 const eventCount = db.prepare('SELECT COUNT(*) AS n FROM events').get().n;

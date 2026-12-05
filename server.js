@@ -136,6 +136,25 @@ function withStats(ev) {
   return { ...ev, slots, totals };
 }
 
+// ---------- Volunteer session ----------
+const volunteerById = id => db.prepare('SELECT * FROM volunteers WHERE id = ?').get(id);
+const volunteerAccountByEmail = email => db.prepare('SELECT * FROM volunteers WHERE email = ? AND password_hash IS NOT NULL ORDER BY id LIMIT 1').get(String(email).trim());
+const requireVolunteer = (req, res, next) => {
+  if (req.volunteer) return next();
+  if (req.user) { flash(req, 'info', 'You are logged in as a coordinator. Log out and log in with a volunteer account to sign up.'); return res.redirect('/admin'); }
+  res.redirect('/login?next=' + encodeURIComponent(req.originalUrl));
+};
+app.use((req, res, next) => {
+  req.volunteer = null;
+  if (req.session.volunteerId) {
+    req.volunteer = volunteerById(req.session.volunteerId) || null;
+    if (!req.volunteer) delete req.session.volunteerId;
+  }
+  res.locals.volunteer = req.volunteer;
+  next();
+});
+
+
 // ---------- Public pages ----------
 app.get('/', (req, res) => {
   const events = q.publishedEvents.all().map(withStats);
@@ -150,15 +169,103 @@ app.get('/events/:slug', (req, res) => {
 
 app.get('/resources', (req, res) => res.render('resources', { title: 'Resources' }));
 
-const signupLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
+// Limits are per IP. Conference Wi-Fi puts many people behind one IP, so only FAILED logins count,
+// and the other limits are generous; they exist to stop scripted abuse, not normal use.
+const signupLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHeaders: true, legacyHeaders: false });
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false,
+  requestWasSuccessful: (req, res) => !String(res.getHeader('location') || '').startsWith('/login'),
+  skipSuccessfulRequests: true,
+});
+const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 60, standardHeaders: true, legacyHeaders: false });
 
-// Two sign-up pools. Nobody picks a Mass: volunteers give ministries + availability, coordinators assign.
-const KINDS = {
-  general: { path: '/signup', title: 'Sign up to serve', pool: 'general' },
-  lector: { path: '/lectors', title: 'Sign up as a lector', pool: 'lector' },
-};
 const parseList = (s) => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a : []; } catch (_) { return []; } };
-// Ministries offered on the common form: every common-pool role on a published celebration, in first-seen order.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const safeNext = (n, fallback) => { const s = clean(n, 200); return s.startsWith('/') && !s.startsWith('//') ? s : fallback; };
+
+// ---------- Volunteer accounts ----------
+function startSession(req, cb) {
+  // New session id on every login (prevents session fixation); keep nothing from before.
+  req.session.regenerate(err => {
+    if (err) return cb(err);
+    req.session.csrf = crypto.randomBytes(24).toString('hex');
+    cb();
+  });
+}
+
+app.get('/register', (req, res) => {
+  if (req.volunteer) return res.redirect('/me');
+  res.render('register', { title: 'Create your volunteer account', form: {}, errors: [], next: safeNext(req.query.next, '') });
+});
+app.post('/register', registerLimiter, (req, res, next) => {
+  const b = req.body;
+  if (clean(b.website)) return res.redirect('/');
+  const form = { name: clean(b.name, 120), email: clean(b.email, 200).toLowerCase(), phone: clean(b.phone, 40), community: clean(b.community, 120), state: clean(b.state, 40) };
+  const pass = String(b.password || '');
+  const errors = [];
+  if (!form.name) errors.push('Please enter your name.');
+  if (!EMAIL_RE.test(form.email)) errors.push('Please enter a valid email address.');
+  if (!form.phone) errors.push('Please enter a mobile number so coordinators can reach you on site.');
+  if (!form.community) errors.push('Please enter your Jesus Youth community or parish.');
+  if (pass.length < 8) errors.push('Choose a password of at least 8 characters.');
+  if (pass !== b.confirm_password) errors.push('The two passwords do not match.');
+  if (EMAIL_RE.test(form.email) && (volunteerAccountByEmail(form.email) || db.prepare('SELECT 1 FROM users WHERE email = ?').get(form.email)))
+    errors.push('An account with that email already exists. Please log in instead.');
+  const nextUrl = safeNext(b.next, '/me');
+  if (errors.length) return res.status(400).render('register', { title: 'Create your volunteer account', form, errors, next: b.next || '' });
+
+  const info = db.prepare(`INSERT INTO volunteers (name,email,phone,community,state,token,password_hash,kind,interests,availability,last_login)
+    VALUES (?,?,?,?,?,?,?,'general','[]','[]',datetime('now'))`)
+    .run(form.name, form.email, form.phone, form.community, form.state, crypto.randomBytes(18).toString('base64url'), bcrypt.hashSync(pass, 12));
+  startSession(req, err => {
+    if (err) return next(err);
+    req.session.volunteerId = Number(info.lastInsertRowid);
+    flash(req, 'success', `Welcome, ${form.name.split(' ')[0]}! Your account is ready.`);
+    res.redirect(nextUrl);
+  });
+});
+
+// One login page for coordinators and volunteers.
+app.get('/login', (req, res) => {
+  if (req.user) return res.redirect('/admin');
+  if (req.volunteer) return res.redirect(safeNext(req.query.next, '/me'));
+  res.render('login', { title: 'Log in', next: safeNext(req.query.next, '') });
+});
+app.post('/login', loginLimiter, (req, res, next) => {
+  const email = clean(req.body.email, 200);
+  const pass = String(req.body.password || '');
+  const nextUrl = clean(req.body.next, 200);
+  const staff = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+  if (staff && bcrypt.compareSync(pass, staff.password_hash)) {
+    return startSession(req, err => {
+      if (err) return next(err);
+      req.logIn(staff, e2 => e2 ? next(e2) : res.redirect(nextUrl.startsWith('/admin') ? nextUrl : '/admin'));
+    });
+  }
+  const vol = volunteerAccountByEmail(email);
+  if (vol && bcrypt.compareSync(pass, vol.password_hash)) {
+    return startSession(req, err => {
+      if (err) return next(err);
+      req.session.volunteerId = vol.id;
+      db.prepare("UPDATE volunteers SET last_login = datetime('now') WHERE id = ?").run(vol.id);
+      res.redirect(nextUrl.startsWith('/admin') ? '/me' : safeNext(nextUrl, '/me'));
+    });
+  }
+  flash(req, 'danger', 'Email or password is incorrect.');
+  res.redirect('/login' + (nextUrl ? '?next=' + encodeURIComponent(nextUrl) : ''));
+});
+app.post('/logout', (req, res, next) => {
+  const done = () => req.session.destroy(() => { res.clearCookie('jl.sid'); res.redirect('/'); });
+  if (req.user) return req.logout(err => err ? next(err) : done());
+  done();
+});
+
+// ---------- Sign-up forms (login required) ----------
+// Nobody picks a Mass: volunteers give ministries + availability, coordinators assign.
+const KINDS = {
+  general: { path: '/signup', title: 'Sign up to serve' },
+  lector: { path: '/lectors', title: 'Sign up as a lector' },
+};
 function ministryOptions() {
   const rows = db.prepare(`SELECT s.role, s.description FROM slots s JOIN events e ON e.id = s.event_id
     WHERE e.published = 1 AND s.pool = 'general' ORDER BY e.event_date, e.sort, s.sort, s.id`).all();
@@ -166,95 +273,94 @@ function ministryOptions() {
   for (const r of rows) if (!seen.has(r.role)) seen.set(r.role, { role: r.role, description: r.description });
   return [...seen.values()];
 }
-function renderSignup(res, kind, extra = {}, status = 200) {
+const PROFILE_FIELDS = ['name', 'phone', 'community', 'state', 'arrival', 'departure', 'rite', 'languages', 'experience', 'accessibility', 'notes'];
+function renderSignup(req, res, kind, extra = {}, status = 200) {
+  const v = req.volunteer;
   const k = KINDS[kind];
   res.status(status).render('signup', {
     title: k.title, kind, action: k.path, events: q.publishedEvents.all(),
     ministries: kind === 'general' ? ministryOptions() : [],
-    form: {}, interests: [], availability: [], errors: [], ...extra,
+    form: { ...v }, interests: parseList(v.interests), availability: parseList(v.availability), errors: [],
+    alreadyIn: kind === 'lector' ? !!v.lector : parseList(v.interests).length > 0,
+    ...extra,
   });
 }
 
 for (const kind of Object.keys(KINDS)) {
-  app.get(KINDS[kind].path, (req, res) => renderSignup(res, kind));
-  app.post(KINDS[kind].path, signupLimiter, (req, res) => {
+  app.get(KINDS[kind].path, requireVolunteer, (req, res) => renderSignup(req, res, kind));
+  app.post(KINDS[kind].path, requireVolunteer, signupLimiter, (req, res) => {
     const b = req.body;
-    if (clean(b.website)) return res.redirect('/'); // honeypot
+    const v = req.volunteer;
     const form = {
-      name: clean(b.name, 120), email: clean(b.email, 200), phone: clean(b.phone, 40),
-      community: clean(b.community, 120), state: clean(b.state, 40),
-      arrival: clean(b.arrival, 60), departure: clean(b.departure, 60),
-      rite: clean(b.rite, 40), languages: clean(b.languages, 120),
-      experience: clean(b.experience, 1500), willing_to_lead: b.willing_to_lead ? 1 : 0,
-      accessibility: clean(b.accessibility, 500), notes: clean(b.notes, 1000),
+      name: clean(b.name, 120), phone: clean(b.phone, 40), community: clean(b.community, 120), state: clean(b.state, 40),
+      arrival: clean(b.arrival, 60), departure: clean(b.departure, 60), rite: clean(b.rite, 40), languages: clean(b.languages, 120),
+      experience: clean(b.experience, 1500), accessibility: clean(b.accessibility, 500), notes: clean(b.notes, 1000),
     };
+    const willing = b.willing_to_lead ? 1 : 0;
     const validEvents = new Set(q.publishedEvents.all().map(e => e.id));
     const availability = [...new Set([].concat(b.availability || []).map(x => toInt(x, -1)))].filter(id => validEvents.has(id));
     const validRoles = new Set(ministryOptions().map(m => m.role));
-    const interests = kind === 'lector' ? ['Lector'] : [...new Set([].concat(b.interests || []).map(x => clean(x, 120)))].filter(r => validRoles.has(r));
+    const interests = [...new Set([].concat(b.interests || []).map(x => clean(x, 120)))].filter(r => validRoles.has(r));
 
     const errors = [];
     if (!form.name) errors.push('Please enter your name.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) errors.push('Please enter a valid email address.');
     if (!form.phone) errors.push('Please enter a mobile number so coordinators can reach you on site.');
     if (!form.community) errors.push('Please enter your Jesus Youth community or parish.');
     if (kind === 'general' && !interests.length) errors.push('Please choose at least one ministry.');
     if (!availability.length) errors.push('Please choose at least one celebration you are available for.');
-    if (!b.consent) errors.push('Please confirm that the liturgy team may contact you about your sign-up.');
-    if (errors.length) return renderSignup(res, kind, { form, interests, availability, errors }, 400);
+    if (!b.consent) errors.push('Please confirm that the liturgy team may contact you about serving.');
+    if (errors.length) return renderSignup(req, res, kind, { form: { ...v, ...form, willing_to_lead: willing }, interests, availability, errors }, 400);
 
-    const token = crypto.randomBytes(18).toString('base64url');
-    db.prepare(`INSERT INTO volunteers (name,email,phone,community,state,arrival,departure,rite,languages,experience,willing_to_lead,accessibility,notes,token,kind,interests,availability)
-      VALUES (@name,@email,@phone,@community,@state,@arrival,@departure,@rite,@languages,@experience,@willing_to_lead,@accessibility,@notes,@token,@kind,@interests,@availability)`)
-      .run({ ...form, token, kind, interests: JSON.stringify(interests), availability: JSON.stringify(availability) });
-    res.redirect(`/my/${token}?new=1`);
+    db.prepare(`UPDATE volunteers SET ${PROFILE_FIELDS.map(f => `${f}=@${f}`).join(',')}, willing_to_lead=@willing, availability=@availability
+      ${kind === 'lector' ? ', lector = 1' : ', interests = @interests'} WHERE id = @id`)
+      .run({ ...form, willing, availability: JSON.stringify(availability), ...(kind === 'lector' ? {} : { interests: JSON.stringify(interests) }), id: v.id });
+    flash(req, 'success', kind === 'lector'
+      ? "You're in the lector pool. The liturgy team will assign readings and they'll appear here."
+      : "Thank you! You're in the volunteer pool. Your assignments will appear here once the team makes them.");
+    res.redirect('/me');
   });
 }
 
-function volunteerByToken(token) {
-  return db.prepare('SELECT * FROM volunteers WHERE token = ?').get(String(token));
-}
+// ---------- My assignments (volunteer, login required) ----------
 const volunteerSignups = db.prepare(`
   SELECT g.id, g.status, s.role, e.title, e.event_date, e.start_time, e.location, e.rehearsal, e.slug
   FROM signups g JOIN slots s ON s.id = g.slot_id JOIN events e ON e.id = s.event_id
   WHERE g.volunteer_id = ? ORDER BY e.event_date, s.sort`);
 
-app.get('/my/:token', (req, res) => {
-  const v = volunteerByToken(req.params.token);
-  if (!v) return res.status(404).render('error', { title: 'Link not found', message: 'This sign-up link is not valid. Please contact the liturgy team.' });
+app.get('/me', requireVolunteer, (req, res) => {
+  const v = req.volunteer;
   const avail = new Set(parseList(v.availability));
-  const availEvents = q.events.all().filter(e => avail.has(e.id));
-  res.render('my', { title: 'Your sign-up', v, interests: parseList(v.interests), availEvents, signups: volunteerSignups.all(v.id), isNew: req.query.new === '1' });
+  res.render('me', {
+    title: 'My assignments', v, interests: parseList(v.interests),
+    availEvents: q.events.all().filter(e => avail.has(e.id)), signups: volunteerSignups.all(v.id),
+  });
 });
 
-// Volunteer accepts or declines an assignment made by a coordinator.
-app.post('/my/:token/respond/:id', (req, res) => {
-  const v = volunteerByToken(req.params.token);
-  if (!v) return res.status(404).render('error', { title: 'Link not found', message: 'This sign-up link is not valid.' });
+app.post('/me/respond/:id', requireVolunteer, (req, res) => {
   const status = req.body.answer === 'accept' ? 'confirmed' : 'declined';
-  db.prepare('UPDATE signups SET status = ? WHERE id = ? AND volunteer_id = ?').run(status, toInt(req.params.id), v.id);
-  flash(req, 'success', status === 'confirmed' ? 'Thank you! Your assignment is confirmed.' : "Thanks for letting us know. A coordinator will find someone else.");
-  res.redirect(`/my/${v.token}`);
+  const r = db.prepare('UPDATE signups SET status = ? WHERE id = ? AND volunteer_id = ?').run(status, toInt(req.params.id), req.volunteer.id);
+  if (r.changes) flash(req, 'success', status === 'confirmed' ? 'Thank you! Your assignment is confirmed.' : 'Thanks for letting us know. A coordinator will find someone else.');
+  res.redirect('/me');
 });
 
-// ---------- Login ----------
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false });
-app.get('/login', (req, res) => res.render('login', { title: 'Coordinator login', next: clean(req.query.next, 200) }));
-app.post('/login', loginLimiter, (req, res, next) => {
-  passport.authenticate('local', (err, user) => {
-    if (err) return next(err);
-    if (!user) { flash(req, 'danger', 'Email or password is incorrect.'); return res.redirect('/login'); }
-    req.session.regenerate(e1 => {
-      if (e1) return next(e1);
-      req.logIn(user, e2 => {
-        if (e2) return next(e2);
-        const dest = clean(req.body.next, 200);
-        res.redirect(dest.startsWith('/admin') ? dest : '/admin');
-      });
-    });
-  })(req, res, next);
+app.post('/me/leave', requireVolunteer, (req, res) => {
+  const pool = req.body.pool === 'lector' ? 'lector' : 'general';
+  db.prepare(pool === 'lector' ? 'UPDATE volunteers SET lector = 0 WHERE id = ?' : "UPDATE volunteers SET interests = '[]' WHERE id = ?").run(req.volunteer.id);
+  flash(req, 'success', pool === 'lector' ? "You've left the lector pool. Existing assignments stay until a coordinator changes them." : "You've left the volunteer pool. Existing assignments stay until a coordinator changes them.");
+  res.redirect('/me');
 });
-app.post('/logout', (req, res, next) => req.logout(err => err ? next(err) : res.redirect('/')));
+
+app.post('/me/password', requireVolunteer, (req, res) => {
+  const next = String(req.body.new_password || '');
+  if (!bcrypt.compareSync(String(req.body.current_password || ''), req.volunteer.password_hash)) flash(req, 'danger', 'Current password is incorrect.');
+  else if (next.length < 8) flash(req, 'danger', 'New password must be at least 8 characters.');
+  else if (next !== req.body.confirm_password) flash(req, 'danger', 'New passwords do not match.');
+  else { db.prepare('UPDATE volunteers SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(next, 12), req.volunteer.id); flash(req, 'success', 'Password changed.'); }
+  res.redirect('/me#account');
+});
+
+// Old private links from before accounts existed.
+app.get('/my/:token', (req, res) => res.redirect('/login?next=/me'));
 
 // ---------- Coordinator dashboard ----------
 const admin = express.Router();
@@ -263,28 +369,31 @@ admin.use(requireAuth);
 admin.get('/', (req, res) => {
   const events = q.events.all().map(withStats);
   const totals = events.reduce((t, e) => ({ needed: t.needed + e.totals.needed, confirmed: t.confirmed + e.totals.confirmed, pending: t.pending + e.totals.pending, open: t.open + e.totals.open }), { needed: 0, confirmed: 0, pending: 0, open: 0 });
-  const vols = db.prepare(`SELECT v.id, v.kind, v.interests, (SELECT COUNT(*) FROM signups g WHERE g.volunteer_id = v.id AND g.status != 'declined') AS n FROM volunteers v`).all();
-  const pool = { total: vols.length, lectors: vols.filter(v => v.kind === 'lector').length, general: vols.filter(v => v.kind !== 'lector').length, unassigned: vols.filter(v => !v.n).length };
+  const vols = db.prepare(`SELECT v.id, v.lector, v.interests, (SELECT COUNT(*) FROM signups g WHERE g.volunteer_id = v.id AND g.status != 'declined') AS n FROM volunteers v`).all()
+    .map(v => ({ ...v, interests: parseList(v.interests) })).filter(v => v.lector || v.interests.length);
+  const pool = { total: vols.length, lectors: vols.filter(v => v.lector).length, general: vols.filter(v => v.interests.length).length, unassigned: vols.filter(v => !v.n).length,
+    accounts: db.prepare('SELECT COUNT(*) AS n FROM volunteers WHERE password_hash IS NOT NULL').get().n };
   // Interest per ministry vs. places needed across all celebrations
   const needByRole = db.prepare(`SELECT s.role, s.pool, SUM(s.needed) AS needed FROM slots s JOIN events e ON e.id = s.event_id GROUP BY s.role, s.pool ORDER BY s.pool DESC, MIN(e.event_date), MIN(s.sort)`).all();
   const interest = {};
-  for (const v of vols) for (const r of (v.kind === 'lector' ? ['__lector'] : parseList(v.interests))) interest[r] = (interest[r] || 0) + 1;
+  for (const v of vols) for (const r of [...(v.lector ? ['__lector'] : []), ...v.interests]) interest[r] = (interest[r] || 0) + 1;
   const ministries = needByRole.map(r => ({ ...r, volunteers: r.pool === 'lector' ? (interest.__lector || 0) : (interest[r.role] || 0) }));
-  const recent = db.prepare(`SELECT id, name, kind, community, created_at FROM volunteers ORDER BY created_at DESC, id DESC LIMIT 10`).all();
+  const recent = db.prepare(`SELECT id, name, lector, interests, community, created_at FROM volunteers ORDER BY created_at DESC, id DESC LIMIT 10`).all()
+    .map(v => ({ ...v, interests: parseList(v.interests) }));
   res.render('admin/dashboard', { title: 'Dashboard', events, totals, pool, ministries, recent });
 });
 
 // Everyone in the pool, annotated for one celebration: available? interested in this role? already serving?
 function candidatesFor(ev, slots) {
-  const vols = db.prepare('SELECT id, name, kind, community, state, interests, availability, experience, willing_to_lead FROM volunteers ORDER BY name').all()
+  const vols = db.prepare('SELECT id, name, lector, community, state, interests, availability, experience, willing_to_lead FROM volunteers ORDER BY name').all()
     .map(v => ({ ...v, interests: parseList(v.interests), available: parseList(v.availability).includes(ev.id) }));
   const serving = {}; // volunteer_id -> [role] at this celebration
   for (const s of slots) for (const g of s.signups) if (g.status !== 'declined') (serving[g.volunteer_id] = serving[g.volunteer_id] || []).push(s.role);
   return slots.map(s => {
     const onSlot = new Set(s.signups.map(g => g.volunteer_id));
     const list = vols.filter(v => !onSlot.has(v.id)).map(v => {
-      const inPool = s.pool === 'lector' ? v.kind === 'lector' : v.kind !== 'lector';
-      const wants = s.pool === 'lector' ? v.kind === 'lector' : v.interests.includes(s.role);
+      const inPool = s.pool === 'lector' ? !!v.lector : v.interests.length > 0;
+      const wants = s.pool === 'lector' ? !!v.lector : v.interests.includes(s.role);
       const tier = v.available && inPool && wants ? 0 : v.available && inPool ? 1 : 2;
       const also = serving[v.id] ? ` (already: ${serving[v.id].join(', ')})` : '';
       return { id: v.id, tier, label: `${v.name} · ${v.community || ''}${v.state ? ', ' + v.state : ''}${also}` };
@@ -310,7 +419,7 @@ admin.post('/slots/:id/assign', (req, res) => {
     const r = db.prepare('INSERT OR IGNORE INTO signups (slot_id, volunteer_id, status) VALUES (?, ?, ?)').run(s.id, v.id, 'pending');
     const taken = q.takenForSlot.get(s.id).n;
     if (r.changes && taken > s.needed) flash(req, 'warning', `Assigned ${v.name} to ${s.role}. That's more than the ${s.needed} needed.`);
-    else flash(req, 'success', `Assigned ${v.name} to ${s.role}. Let them know, and they can accept on their private link.`);
+    else flash(req, 'success', `Assigned ${v.name} to ${s.role}. It now shows on their My assignments page for them to accept.`);
   }
   res.redirect(`/admin/events/${s.event_id}#slot-${s.id}`);
 });
@@ -418,7 +527,7 @@ function poolRows() {
       SUM(CASE WHEN g.status != 'declined' THEN 1 ELSE 0 END) AS n_active
     FROM volunteers v LEFT JOIN signups g ON g.volunteer_id = v.id
       LEFT JOIN slots s ON s.id = g.slot_id LEFT JOIN events e ON e.id = s.event_id
-    GROUP BY v.id ORDER BY v.kind DESC, v.name`).all().map(v => ({
+    GROUP BY v.id ORDER BY v.name`).all().map(v => ({
       ...v, interests: parseList(v.interests),
       availEvents: parseList(v.availability).map(id => events[id]).filter(Boolean).sort((a, b) => a.event_date.localeCompare(b.event_date)),
     }));
@@ -426,13 +535,13 @@ function poolRows() {
 
 admin.get('/volunteers', (req, res) => {
   const term = clean(req.query.q, 100).toLowerCase();
-  const kind = ['lector', 'general'].includes(req.query.kind) ? req.query.kind : '';
+  const kind = ['lector', 'general', 'none'].includes(req.query.kind) ? req.query.kind : '';
   const eventId = toInt(req.query.event, 0);
   const unassigned = req.query.unassigned === '1';
   const ministry = clean(req.query.ministry, 120);
   const vols = poolRows().filter(v =>
     (!term || [v.name, v.email, v.community, v.state].some(x => (x || '').toLowerCase().includes(term))) &&
-    (!kind || v.kind === kind) &&
+    (!kind || (kind === 'lector' ? v.lector : kind === 'general' ? v.interests.length > 0 : !v.lector && !v.interests.length)) &&
     (!eventId || v.availEvents.some(e => e.id === eventId)) &&
     (!ministry || v.interests.includes(ministry)) &&
     (!unassigned || !v.n_active));
@@ -442,13 +551,26 @@ admin.get('/volunteers', (req, res) => {
 admin.get('/volunteers.csv', (req, res) => {
   const head = ['Pool', 'Name', 'Email', 'Phone', 'Community', 'State', 'Ministries', 'Available for', 'Current assignments', 'Arrival', 'Departure', 'Rite', 'Languages', 'Willing to lead', 'Experience', 'Accessibility', 'Notes', 'Signed up (UTC)'];
   const lines = [head.join(',')].concat(poolRows().map(v => [
-    v.kind === 'lector' ? 'Lector' : 'Common', v.name, v.email, v.phone, v.community, v.state, v.interests.join('; '),
+    [v.lector ? 'Lector' : '', v.interests.length ? 'Common' : ''].filter(Boolean).join(' + ') || 'Not signed up yet', v.name, v.email, v.phone, v.community, v.state, v.interests.join('; '),
     v.availEvents.map(e => `${e.event_date} ${e.title}`).join('; '), v.roles || '', v.arrival, v.departure, v.rite, v.languages,
     v.willing_to_lead ? 'Yes' : 'No', v.experience, v.accessibility, v.notes, v.created_at,
   ].map(csvCell).join(',')));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="upstream-volunteer-pool.csv"');
   res.send('﻿' + lines.join('\r\n'));
+});
+
+admin.post('/volunteers/:id/password', requireAdmin, (req, res) => {
+  const v = volunteerById(toInt(req.params.id));
+  const pass = String(req.body.password || '');
+  if (!v) return res.redirect('/admin/volunteers');
+  if (pass.length < 8) flash(req, 'danger', 'Temporary password must be at least 8 characters.');
+  else {
+    db.prepare('UPDATE volunteers SET password_hash = ? WHERE id = ?').run(bcrypt.hashSync(pass, 12), v.id);
+    db.prepare('DELETE FROM sessions WHERE sess LIKE ? OR sess LIKE ?').run(`%"volunteerId":${v.id},%`, `%"volunteerId":${v.id}}%`); // sign them out everywhere
+    flash(req, 'success', `Set a temporary password for ${v.name}. Share it privately and ask them to change it on My assignments.`);
+  }
+  res.redirect('/admin/volunteers?q=' + encodeURIComponent(v.email));
 });
 
 admin.post('/volunteers/:id/delete', requireAdmin, (req, res) => {

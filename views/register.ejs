@@ -1,0 +1,27 @@
+<%- include('partials/head') %>
+<main class="container mt-4" style="max-width:640px">
+  <h1 class="mb-1">Create your volunteer account</h1>
+  <p class="muted mb-4">You'll use this account to sign up to serve and to see and accept your assignments. Already have one? <a href="/login<%= next ? '?next=' + encodeURIComponent(next) : '' %>">Log in</a>.</p>
+
+  <% if (errors.length) { %>
+    <div class="alert alert-danger"><ul class="mb-0"><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div>
+  <% } %>
+
+  <form method="post" action="/register" class="card p-4" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="next" value="<%= next %>">
+    <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <div class="row g-3">
+      <div class="col-12"><label class="form-label" for="name">Full name *</label><input class="form-control" id="name" name="name" value="<%= form.name || '' %>" autocomplete="name" required></div>
+      <div class="col-md-6"><label class="form-label" for="email">Email *</label><input class="form-control" id="email" name="email" type="email" value="<%= form.email || '' %>" autocomplete="email" required></div>
+      <div class="col-md-6"><label class="form-label" for="phone">Mobile number *</label><input class="form-control" id="phone" name="phone" type="tel" value="<%= form.phone || '' %>" autocomplete="tel" required></div>
+      <div class="col-md-8"><label class="form-label" for="community">Jesus Youth community or parish *</label><input class="form-control" id="community" name="community" value="<%= form.community || '' %>" required></div>
+      <div class="col-md-4"><label class="form-label" for="state">State</label><input class="form-control" id="state" name="state" value="<%= form.state || '' %>"></div>
+      <div class="col-md-6"><label class="form-label" for="password">Password * <span class="small muted">(8+ characters)</span></label><input class="form-control" id="password" name="password" type="password" minlength="8" autocomplete="new-password" required></div>
+      <div class="col-md-6"><label class="form-label" for="confirm_password">Confirm password *</label><input class="form-control" id="confirm_password" name="confirm_password" type="password" minlength="8" autocomplete="new-password" required></div>
+    </div>
+    <button class="btn btn-gold btn-lg mt-4">Create account</button>
+    <p class="small muted mt-3 mb-0">Forgot your password later? Contact the liturgy team<%= settings.contact_email ? ' at ' + settings.contact_email : '' %> and an administrator can reset it.</p>
+  </form>
+</main>
+<%- include('partials/foot') %>

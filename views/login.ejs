@@ -1,7 +1,8 @@
 <%- include('partials/head') %>
-<main class="container mt-5" style="max-width:440px">
+<main class="container mt-5" style="max-width:460px">
   <div class="card p-4">
-    <h1 class="h3 mb-3">Coordinator login</h1>
+    <h1 class="h3 mb-1">Log in</h1>
+    <p class="small muted mb-3"><%= next && (next.startsWith('/signup') || next.startsWith('/lectors')) ? 'Please log in or create an account to sign up to serve.' : 'Volunteers and coordinators both log in here.' %></p>
     <form method="post" action="/login">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
       <input type="hidden" name="next" value="<%= next %>">
@@ -9,7 +10,9 @@
       <div class="mb-3"><label class="form-label" for="password">Password</label><input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required></div>
       <button class="btn btn-navy w-100">Log in</button>
     </form>
-    <p class="small muted mt-3 mb-0">Need access? Ask the overall liturgical coordinator to add you.</p>
+    <hr>
+    <p class="mb-0 text-center">New volunteer? <a class="fw-semibold" href="/register<%= next ? '?next=' + encodeURIComponent(next) : '' %>">Create an account</a></p>
+    <p class="small muted mt-3 mb-0 text-center">Forgot your password? Ask the liturgy team to reset it.</p>
   </div>
 </main>
 <%- include('partials/foot') %>
