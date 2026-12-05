@@ -2,7 +2,7 @@
 
 Liturgy hub, volunteer sign-up and coordinator dashboard for the Jesus Youth USA 25th Jubilee Conference (UPSTREAM), December 29, 2026 – January 2, 2027, Ridgecrest Conference Center, NC.
 
-Stack: Node.js 20+, Express, EJS, SQLite (better-sqlite3), Passport (local), Bootstrap 5 (bundled in `public/vendor`).
+Stack: Node.js 22.13+ (uses the built-in `node:sqlite`, so there are no native add-ons to compile), Express, EJS, Passport (local), Bootstrap 5 (bundled in `public/vendor`).
 
 ## What it does
 
@@ -52,7 +52,7 @@ ADMIN_EMAIL=you@example.org ADMIN_PASSWORD=choose-a-long-one npm start
 
 1. Push this folder to a new **private** GitHub repo (for example `jubileeliturgy`). `node_modules` and `data` are already excluded by `.gitignore`. Alternatively, upload the zip.
 2. In hPanel go to **Websites → Create site → Web App**, choose **jubileeliturgy.org**, then import the GitHub repo or upload the zip.
-3. Build settings: Node 20 or 22, install `npm install`, start `npm start`, entry `server.js`. Leave the build command empty.
+3. Build settings: **Node 22.x or newer** (the built-in SQLite needs Node 22.13+), install `npm install`, start `npm start`, entry `server.js`. Leave the build command empty.
 4. Add the environment variables above. Set `DB_PATH` to a folder outside the app, for example `/home/<your-user>/jubileeliturgy-data/liturgy.db`. Use the same approach as your CCD app if you already keep its database outside the deploy folder.
 5. Deploy, open https://jubileeliturgy.org, and log in at `/login` with `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 6. Change your password under **My account**, add coordinators under **Coordinators**, and update times and rooms as they're confirmed.

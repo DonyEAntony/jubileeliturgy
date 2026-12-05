@@ -1,7 +1,9 @@
 'use strict';
 const path = require('path');
 const fs = require('fs');
-const Database = require('better-sqlite3');
+// Node's built-in SQLite (Node 22.13+). No native add-on to compile, so it runs on any host
+// that can run Node itself (Hostinger's shared servers can't load better-sqlite3's prebuilt binary).
+const { DatabaseSync } = require('node:sqlite');
 const bcrypt = require('bcryptjs');
 const seed = require('./seed');
 
@@ -9,9 +11,16 @@ const seed = require('./seed');
 const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'liturgy.db');
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
-const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+const db = new DatabaseSync(DB_PATH);
+db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+
+// Small helpers matching the better-sqlite3 API the rest of the app uses.
+db.transaction = (fn) => (...args) => {
+  db.exec('BEGIN IMMEDIATE');
+  try { const r = fn(...args); db.exec('COMMIT'); return r; }
+  catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} throw e; }
+};
+db.backupTo = (file) => db.prepare('VACUUM INTO ?').run(file);
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS users (

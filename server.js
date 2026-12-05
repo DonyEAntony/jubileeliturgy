@@ -3,7 +3,7 @@ const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
-const SqliteStore = require('better-sqlite3-session-store')(session);
+const SqliteStore = require('./session-store')(session);
 const passport = require('passport');
 const LocalStrategy = require('passport-local').Strategy;
 const bcrypt = require('bcryptjs');
@@ -39,7 +39,7 @@ app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: PROD ? '7d' : 0 }));
 
 app.use(session({
-  store: new SqliteStore({ client: db, expired: { clear: true, intervalMs: 15 * 60 * 1000 } }),
+  store: new SqliteStore(db),
   secret: process.env.SESSION_SECRET || 'dev-only-secret',
   resave: false,
   saveUninitialized: false,
@@ -403,7 +403,7 @@ admin.get('/backup', requireAdmin, async (req, res, next) => {
   try {
     const os = require('os');
     const tmp = path.join(os.tmpdir(), `liturgy-backup-${Date.now()}.db`);
-    await db.backup(tmp);
+    db.backupTo(tmp);
     res.download(tmp, `jubileeliturgy-backup-${new Date().toISOString().slice(0, 10)}.db`, () => require('fs').unlink(tmp, () => {}));
   } catch (e) { next(e); }
 });
