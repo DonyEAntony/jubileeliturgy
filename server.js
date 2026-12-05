@@ -160,9 +160,11 @@ const KINDS = {
 const parseList = (s) => { try { const a = JSON.parse(s || '[]'); return Array.isArray(a) ? a : []; } catch (_) { return []; } };
 // Ministries offered on the common form: every common-pool role on a published celebration, in first-seen order.
 function ministryOptions() {
-  const rows = db.prepare(`SELECT s.role, MIN(s.description) AS description FROM slots s JOIN events e ON e.id = s.event_id
-    WHERE e.published = 1 AND s.pool = 'general' GROUP BY s.role ORDER BY MIN(e.event_date), MIN(s.sort)`).all();
-  return rows.map(r => ({ role: r.role, description: r.description }));
+  const rows = db.prepare(`SELECT s.role, s.description FROM slots s JOIN events e ON e.id = s.event_id
+    WHERE e.published = 1 AND s.pool = 'general' ORDER BY e.event_date, e.sort, s.sort, s.id`).all();
+  const seen = new Map();
+  for (const r of rows) if (!seen.has(r.role)) seen.set(r.role, { role: r.role, description: r.description });
+  return [...seen.values()];
 }
 function renderSignup(res, kind, extra = {}, status = 200) {
   const k = KINDS[kind];
