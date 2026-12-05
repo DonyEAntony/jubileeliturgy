@@ -25,6 +25,7 @@
       <% } else { %>
         <a class="nav-link" href="/login">Coordinators</a>
       <% } %>
+      <a class="nav-link <%= path === '/lectors' ? 'active' : '' %>" href="/lectors">Lectors</a>
       <a class="btn btn-gold btn-sm ms-2" href="/signup">Sign up to serve</a>
     </div>
   </nav>
@@ -33,7 +34,8 @@
     <div class="container d-flex flex-wrap gap-1 py-1 small">
       <a class="nav-link <%= path === '/admin' || path === '/admin/' ? 'active' : '' %>" href="/admin">Overview</a>
       <a class="nav-link <%= path.startsWith('/admin/volunteers') ? 'active' : '' %>" href="/admin/volunteers">Volunteers</a>
-      <a class="nav-link" href="/admin/export.csv">Export CSV</a>
+      <a class="nav-link" href="/admin/export.csv">Assignments CSV</a>
+      <a class="nav-link" href="/admin/volunteers.csv">Pool CSV</a>
       <% if (user.role === 'admin') { %>
         <a class="nav-link <%= path.startsWith('/admin/users') ? 'active' : '' %>" href="/admin/users">Coordinators</a>
         <a class="nav-link <%= path.startsWith('/admin/settings') ? 'active' : '' %>" href="/admin/settings">Site text</a>

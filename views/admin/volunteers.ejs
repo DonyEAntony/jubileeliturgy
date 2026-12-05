@@ -1,29 +1,44 @@
 <%- include('../partials/head') %>
 <main class="container mt-4">
   <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
-    <h1 class="h2 mb-0">Volunteers <span class="muted fs-5">(<%= vols.length %>)</span></h1>
-    <form class="d-flex gap-2" method="get">
-      <input class="form-control" name="q" value="<%= term %>" placeholder="Search name, email, community, state" aria-label="Search volunteers">
-      <button class="btn btn-navy">Search</button>
-      <a class="btn btn-outline-secondary text-nowrap" href="/admin/export.csv">Export CSV</a>
-    </form>
+    <h1 class="h2 mb-0">Volunteer pool <span class="muted fs-5">(<%= vols.length %>)</span></h1>
+    <a class="btn btn-outline-secondary btn-sm" href="/admin/volunteers.csv">Download pool CSV</a>
   </div>
+
+  <form class="card p-3 mb-3 row g-2 mx-0 align-items-end" method="get">
+    <div class="col-md-3"><label class="form-label small mb-1" for="fq">Search</label><input class="form-control form-control-sm" id="fq" name="q" value="<%= filters.term %>" placeholder="Name, email, community, state"></div>
+    <div class="col-md-2"><label class="form-label small mb-1" for="fk">Pool</label>
+      <select class="form-select form-select-sm" id="fk" name="kind"><option value="">Both</option><option value="lector" <%= filters.kind === 'lector' ? 'selected' : '' %>>Lectors</option><option value="general" <%= filters.kind === 'general' ? 'selected' : '' %>>Common</option></select></div>
+    <div class="col-md-3"><label class="form-label small mb-1" for="fm">Ministry</label>
+      <select class="form-select form-select-sm" id="fm" name="ministry"><option value="">Any</option><% ministries.forEach(m => { %><option <%= filters.ministry === m ? 'selected' : '' %>><%= m %></option><% }) %></select></div>
+    <div class="col-md-2"><label class="form-label small mb-1" for="fe">Available for</label>
+      <select class="form-select form-select-sm" id="fe" name="event"><option value="">Any celebration</option><% events.forEach(e => { %><option value="<%= e.id %>" <%= filters.eventId === e.id ? 'selected' : '' %>><%= fmtShort(e.event_date) %> · <%= e.title %></option><% }) %></select></div>
+    <div class="col-md-2">
+      <div class="form-check mb-1"><input class="form-check-input" type="checkbox" id="fu" name="unassigned" value="1" <%= filters.unassigned ? 'checked' : '' %>><label class="form-check-label small" for="fu">Not yet assigned</label></div>
+      <div class="d-flex gap-1"><button class="btn btn-sm btn-navy flex-fill">Filter</button><a class="btn btn-sm btn-outline-secondary" href="/admin/volunteers">Clear</a></div>
+    </div>
+  </form>
+
   <div class="card">
     <div class="table-responsive">
       <table class="table table-hover mb-0 small align-middle">
-        <thead class="table-light"><tr><th>Name</th><th>Contact</th><th>Community</th><th>Travel</th><th>Experience</th><th>Roles</th><% if (user.role === 'admin') { %><th></th><% } %></tr></thead>
+        <thead class="table-light"><tr><th>Name</th><th>Contact</th><th>Ministries</th><th>Available for</th><th>Assigned</th><th>Experience</th><% if (user.role === 'admin') { %><th></th><% } %></tr></thead>
         <tbody>
-        <% if (!vols.length) { %><tr><td colspan="7" class="text-center muted py-4">No volunteers yet.</td></tr><% } %>
+        <% if (!vols.length) { %><tr><td colspan="7" class="text-center muted py-4">No volunteers match.</td></tr><% } %>
         <% vols.forEach(v => { %>
           <tr>
-            <td><strong><%= v.name %></strong><% if (v.willing_to_lead) { %><div><span class="badge text-bg-light">will lead</span></div><% } %><div class="muted"><%= v.rite || '' %><%= v.languages ? ' · ' + v.languages : '' %></div></td>
-            <td><a href="mailto:<%= v.email %>"><%= v.email %></a><div><%= v.phone %></div></td>
-            <td><%= v.community %><div class="muted"><%= v.state %></div></td>
-            <td class="text-nowrap"><%= v.arrival || '—' %><div class="muted"><%= v.departure || '' %></div></td>
+            <td>
+              <strong><%= v.name %></strong> <span class="badge text-bg-light"><%= v.kind === 'lector' ? 'Lector' : 'Common' %></span><% if (v.willing_to_lead) { %> <span class="badge text-bg-light">will lead</span><% } %>
+              <div class="muted"><%= v.community %><%= v.state ? ', ' + v.state : '' %></div>
+              <div class="muted"><%= v.rite || '' %><%= v.languages ? ' · ' + v.languages : '' %></div>
+            </td>
+            <td><a href="mailto:<%= v.email %>"><%= v.email %></a><div><%= v.phone %></div><div class="muted"><%= v.arrival || '' %><%= v.departure ? ' → ' + v.departure : '' %></div></td>
+            <td style="max-width:200px"><%= v.kind === 'lector' ? 'Lector' : v.interests.join(', ') %></td>
+            <td class="text-nowrap"><% v.availEvents.forEach(e => { %><div><%= fmtShort(e.event_date) %></div><% }) %></td>
+            <td style="max-width:240px"><% if (!v.n_active) { %><span style="color:var(--wait)" class="fw-semibold">Not yet</span><% } %><% (v.roles || '').split('; ').filter(Boolean).forEach(r => { %><div><%= r %></div><% }) %></td>
             <td style="max-width:260px"><%= v.experience %><% if (v.accessibility) { %><div class="text-danger">Access: <%= v.accessibility %></div><% } %><% if (v.notes) { %><div class="muted">Note: <%= v.notes %></div><% } %></td>
-            <td style="max-width:280px"><% (v.roles || '').split('; ').filter(Boolean).forEach(r => { %><div><%= r %></div><% }) %></td>
             <% if (user.role === 'admin') { %>
-            <td><form method="post" action="/admin/volunteers/<%= v.id %>/delete" data-confirm="Delete <%= v.name %> and all their sign-ups?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Delete</button></form></td>
+            <td><form method="post" action="/admin/volunteers/<%= v.id %>/delete" data-confirm="Delete <%= v.name %> and all their assignments?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Delete</button></form></td>
             <% } %>
           </tr>
         <% }) %>
@@ -31,5 +46,6 @@
       </table>
     </div>
   </div>
+  <p class="small muted mt-2">To assign someone, open a celebration from the dashboard and use <strong>Assign</strong> under the role. Each volunteer's private link shows their assignments so they can accept.</p>
 </main>
 <%- include('../partials/foot') %>

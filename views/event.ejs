@@ -32,10 +32,10 @@
     <div class="col-lg-7">
       <div class="card p-4">
         <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-          <h2 class="h4 mb-0">Ways to serve</h2>
-          <a class="btn btn-gold" href="/signup?event=<%= ev.slug %>#ev-<%= ev.slug %>">Sign up for this celebration</a>
+          <div><h2 class="h4 mb-0">Ministries at this celebration</h2><div class="small muted">Sign up once; the liturgy team assigns people to each role.</div></div>
+          <div class="d-flex gap-2"><a class="btn btn-gold" href="/signup">Sign up to serve</a><a class="btn btn-outline-secondary" href="/lectors">Lectors</a></div>
         </div>
-        <div class="legend mb-2"><span><i style="background:var(--ok)"></i>Confirmed</span><span><i style="background:#e0b357"></i>Pending</span><span><i style="background:#ece9e1"></i>Open</span></div>
+        <div class="legend mb-2"><span><i style="background:var(--ok)"></i>Confirmed</span><span><i style="background:#e0b357"></i>Assigned</span><span><i style="background:#ece9e1"></i>Open</span></div>
         <% ev.slots.forEach(s => { %>
           <div class="slot-row">
             <div class="d-flex justify-content-between gap-3">
@@ -44,9 +44,8 @@
                 <% if (s.description) { %><div class="small muted"><%= s.description %></div><% } %>
               </div>
               <div class="text-end small text-nowrap">
-                <% if (!s.open_signup) { %><span class="muted">By invitation</span>
-                <% } else if (s.open > 0) { %><strong><%= s.open %></strong> open
-                <% } else { %><span class="text-success fw-semibold">Full</span><% } %>
+                <% if (s.open > 0) { %><strong><%= s.open %></strong> still needed
+                <% } else { %><span class="text-success fw-semibold">Filled</span><% } %>
                 <div class="muted"><%= s.taken %> / <%= s.needed %></div>
               </div>
             </div>

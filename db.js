@@ -106,19 +106,31 @@ CREATE INDEX IF NOT EXISTS idx_signups_slot ON signups(slot_id);
 CREATE INDEX IF NOT EXISTS idx_signups_vol ON signups(volunteer_id);
 `);
 
+// ---- Migrations (safe to run on every start) ----
+const hasColumn = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col);
+const LECTOR_ROLE = /lector|reader/i;
+if (!hasColumn('slots', 'pool')) {
+  // 'lector' roles are filled from the lector sign-up; everything else from the common sign-up.
+  db.exec("ALTER TABLE slots ADD COLUMN pool TEXT NOT NULL DEFAULT 'general'");
+  db.exec("UPDATE slots SET pool = 'lector' WHERE lower(role) LIKE '%lector%' OR lower(role) LIKE '%reader%'");
+}
+if (!hasColumn('volunteers', 'kind')) db.exec("ALTER TABLE volunteers ADD COLUMN kind TEXT NOT NULL DEFAULT 'general'");
+if (!hasColumn('volunteers', 'interests')) db.exec("ALTER TABLE volunteers ADD COLUMN interests TEXT NOT NULL DEFAULT '[]'");     // JSON array of role names
+if (!hasColumn('volunteers', 'availability')) db.exec("ALTER TABLE volunteers ADD COLUMN availability TEXT NOT NULL DEFAULT '[]'"); // JSON array of event ids
+
 // ---- Seed on first run ----
 const eventCount = db.prepare('SELECT COUNT(*) AS n FROM events').get().n;
 if (eventCount === 0) {
   const insEvent = db.prepare(`INSERT INTO events
     (slug,title,subtitle,event_date,start_time,location,rite,liturgical_day,color,celebrant,homilist,readings,adoration,notes,plan_url,sort)
     VALUES (@slug,@title,@subtitle,@event_date,@start_time,@location,@rite,@liturgical_day,@color,@celebrant,@homilist,@readings,@adoration,@notes,@plan_url,@sort)`);
-  const insSlot = db.prepare(`INSERT INTO slots (event_id,role,description,needed,open_signup,sort)
-    VALUES (?,?,?,?,?,?)`);
+  const insSlot = db.prepare(`INSERT INTO slots (event_id,role,description,needed,open_signup,sort,pool)
+    VALUES (?,?,?,?,?,?,?)`);
   db.transaction(() => {
     seed.events.forEach((e, i) => {
       const { slots, ...ev } = e;
       const info = insEvent.run({ subtitle: null, adoration: null, notes: null, plan_url: null, ...ev, sort: i });
-      slots.forEach((s, j) => insSlot.run(info.lastInsertRowid, s.role, s.description || null, s.needed, s.open === false ? 0 : 1, j));
+      slots.forEach((s, j) => insSlot.run(info.lastInsertRowid, s.role, s.description || null, s.needed, s.open === false ? 0 : 1, j, LECTOR_ROLE.test(s.role) ? 'lector' : 'general'));
     });
   })();
 }

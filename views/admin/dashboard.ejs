@@ -2,14 +2,14 @@
 <main class="container mt-4">
   <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
     <h1 class="h2 mb-0">Liturgy dashboard</h1>
-    <div class="legend"><span><i style="background:var(--ok)"></i>Confirmed</span><span><i style="background:#e0b357"></i>Pending review</span><span><i style="background:#ece9e1"></i>Open</span></div>
+    <div class="legend"><span><i style="background:var(--ok)"></i>Confirmed</span><span><i style="background:#e0b357"></i>Assigned, awaiting reply</span><span><i style="background:#ece9e1"></i>Open</span></div>
   </div>
 
   <div class="row g-3 mb-4">
     <div class="col-6 col-md-3"><div class="stat"><div class="n"><%= totals.needed %></div><div class="l">Places needed</div></div></div>
     <div class="col-6 col-md-3"><div class="stat"><div class="n" style="color:var(--ok)"><%= totals.confirmed %></div><div class="l">Confirmed</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat"><div class="n" style="color:var(--wait)"><%= totals.pending %></div><div class="l">Awaiting review</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat"><div class="n"><%= totals.open %></div><div class="l">Still open · <%= volunteers %> volunteers</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat"><div class="n" style="color:var(--wait)"><%= totals.pending %></div><div class="l">Awaiting reply</div></div></div>
+    <div class="col-6 col-md-3"><div class="stat"><div class="n"><%= totals.open %></div><div class="l">Still to fill</div></div></div>
   </div>
 
   <div class="row g-4">
@@ -29,11 +29,11 @@
         <div class="small muted mb-3">Celebrant: <%= ev.celebrant || 'TBD' %> · Homilist: <%= ev.homilist || 'TBD' %> · <%= ev.start_time || 'TBD' %></div>
         <div class="table-responsive">
           <table class="table table-sm table-roster mb-0">
-            <thead class="small muted"><tr><th>Role</th><th class="text-end">Need</th><th class="text-end">Conf.</th><th class="text-end">Pend.</th><th class="text-end">Open</th><th style="width:28%"></th></tr></thead>
+            <thead class="small muted"><tr><th>Role</th><th class="text-end">Need</th><th class="text-end">Conf.</th><th class="text-end" title="Assigned, awaiting reply">Asgd.</th><th class="text-end">Open</th><th style="width:28%"></th></tr></thead>
             <tbody>
             <% ev.slots.forEach(s => { %>
               <tr>
-                <td><a href="/admin/events/<%= ev.id %>#slot-<%= s.id %>" class="text-reset"><%= s.role %></a><% if (!s.open_signup) { %> <span class="badge text-bg-light">invite</span><% } %></td>
+                <td><a href="/admin/events/<%= ev.id %>#slot-<%= s.id %>" class="text-reset"><%= s.role %></a><% if (s.pool === 'lector') { %> <span class="badge text-bg-light">lector</span><% } %></td>
                 <td class="text-end"><%= s.needed %></td>
                 <td class="text-end" style="color:var(--ok)"><%= s.confirmed || '' %></td>
                 <td class="text-end" style="color:var(--wait)"><%= s.pending || '' %></td>
@@ -60,13 +60,36 @@
     </div>
 
     <div class="col-lg-4">
+      <div class="card p-3 p-md-4 mb-4">
+        <h2 class="h5 mb-3">Volunteer pool</h2>
+        <div class="row g-2 text-center mb-3">
+          <div class="col-4"><div class="stat p-2"><div class="n" style="font-size:1.5rem"><%= pool.lectors %></div><div class="l">Lectors</div></div></div>
+          <div class="col-4"><div class="stat p-2"><div class="n" style="font-size:1.5rem"><%= pool.general %></div><div class="l">Common</div></div></div>
+          <div class="col-4"><div class="stat p-2"><div class="n" style="font-size:1.5rem;color:var(--wait)"><%= pool.unassigned %></div><div class="l">Unassigned</div></div></div>
+        </div>
+        <% if (pool.unassigned) { %><a class="small" href="/admin/volunteers?unassigned=1">See who still needs an assignment →</a><% } %>
+        <table class="table table-sm small mt-3 mb-0">
+          <thead class="muted"><tr><th>Ministry</th><th class="text-end" title="Volunteers who asked for this ministry">Pool</th><th class="text-end" title="Places across all celebrations">Places</th></tr></thead>
+          <tbody>
+          <% ministries.forEach(m => { %>
+            <tr>
+              <td><a class="text-reset" href="/admin/volunteers?<%= m.pool === 'lector' ? 'kind=lector' : 'ministry=' + encodeURIComponent(m.role) %>"><%= m.role %></a></td>
+              <td class="text-end <%= m.volunteers === 0 ? 'text-danger fw-semibold' : '' %>"><%= m.volunteers %></td>
+              <td class="text-end muted"><%= m.needed %></td>
+            </tr>
+          <% }) %>
+          </tbody>
+        </table>
+        <p class="small muted mt-2 mb-0">One person can serve at several celebrations, so the pool can be smaller than the number of places.</p>
+      </div>
+
       <div class="card p-3 p-md-4">
-        <h2 class="h5">Latest sign-ups</h2>
-        <% if (!recent.length) { %><p class="muted small mb-0">No sign-ups yet. Share the sign-up link: <strong>/signup</strong></p><% } %>
+        <h2 class="h5">Newest volunteers</h2>
+        <% if (!recent.length) { %><p class="muted small mb-0">No one yet. Share <strong>/signup</strong> and <strong>/lectors</strong>.</p><% } %>
         <% recent.forEach(r => { %>
-          <div class="slot-row small">
-            <div class="d-flex justify-content-between"><strong><%= r.name %></strong><span class="badge-status status-<%= r.status %>"><%= r.status %></span></div>
-            <a class="muted" href="/admin/events/<%= r.event_id %>"><%= r.role %> · <%= fmtShort(r.event_date) %></a>
+          <div class="slot-row small d-flex justify-content-between">
+            <div><strong><%= r.name %></strong><div class="muted"><%= r.community %></div></div>
+            <span class="badge text-bg-light align-self-start"><%= r.kind === 'lector' ? 'Lector' : 'Common' %></span>
           </div>
         <% }) %>
       </div>

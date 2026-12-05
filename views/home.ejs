@@ -5,14 +5,15 @@
     <h1 class="mb-3">Liturgy at UPSTREAM</h1>
     <div class="lead mb-4"><%- textBlock(settings.home_intro) %></div>
     <a class="btn btn-gold btn-lg" href="/signup">Sign up to serve</a>
-    <a class="btn btn-outline-light btn-lg ms-2" href="/resources">What to expect</a>
+    <a class="btn btn-outline-light btn-lg ms-2" href="/lectors">Sign up as a lector</a>
+    <a class="btn btn-link text-white-50 ms-1" href="/resources">What to expect</a>
   </div>
 </section>
 
 <main class="container mt-5">
   <div class="d-flex flex-wrap justify-content-between align-items-end mb-3 gap-2">
     <h2 class="h3 mb-0">Celebrations</h2>
-    <div class="legend"><span><i style="background:var(--ok)"></i>Confirmed</span><span><i style="background:#e0b357"></i>Pending</span><span><i style="background:#ece9e1"></i>Open</span></div>
+    <div class="legend"><span><i style="background:var(--ok)"></i>Confirmed</span><span><i style="background:#e0b357"></i>Assigned</span><span><i style="background:#ece9e1"></i>Open</span></div>
   </div>
   <div class="row g-4">
     <% events.forEach(ev => { %>
@@ -29,7 +30,7 @@
           <div class="small mb-3"><strong>Homilist:</strong> <%= ev.homilist || 'TBD' %></div>
           <div class="mt-auto">
             <%- include('partials/fill', { needed: ev.totals.needed, confirmed: ev.totals.confirmed, pending: ev.totals.pending }) %>
-            <div class="small muted mt-2"><strong class="text-dark"><%= ev.totals.open %></strong> of <%= ev.totals.needed %> places still open</div>
+            <div class="small muted mt-2"><strong class="text-dark"><%= ev.totals.open %></strong> of <%= ev.totals.needed %> places still to fill</div>
           </div>
         </div>
       </a>

@@ -3,36 +3,49 @@
   <% if (isNew) { %>
     <div class="card p-4 mb-4" style="border-color:var(--gold)">
       <h1 class="h3 mb-2">Thank you, <%= v.name.split(' ')[0] %>!</h1>
-      <p class="mb-2">We've received your sign-up. A coordinator will review it and confirm your roles.</p>
-      <p class="mb-0 small"><strong>Bookmark this page.</strong> It's your private link to check your status or cancel a role. Don't share it.</p>
+      <p class="mb-2">You're in the <%= v.kind === 'lector' ? 'lector' : 'volunteer' %> pool. The liturgy team will assign you and contact you to confirm.</p>
+      <p class="mb-0 small"><strong>Bookmark this page.</strong> It's your private link: your assignments appear here, and you can accept them. Don't share it.</p>
     </div>
   <% } else { %>
-    <h1 class="h3 mb-3">Your sign-up</h1>
+    <h1 class="h3 mb-3">Hello, <%= v.name.split(' ')[0] %></h1>
   <% } %>
 
-  <div class="card p-4">
-    <div class="muted small mb-3"><%= v.name %> · <%= v.email %> · <%= v.community %></div>
+  <div class="card p-4 mb-4">
+    <h2 class="h5">Your assignments</h2>
     <% if (!signups.length) { %>
-      <p class="mb-0">You have no roles at the moment. <a href="/signup">Sign up for a role</a>.</p>
+      <p class="muted mb-0">No assignments yet. The liturgy team will add them here once they make them.</p>
     <% } %>
     <% signups.forEach(s => { %>
-      <div class="slot-row d-flex justify-content-between align-items-center gap-3">
-        <div>
-          <div class="fw-semibold"><%= s.role %></div>
-          <div class="small muted"><a href="/events/<%= s.slug %>"><%= fmtShort(s.event_date) %> · <%= s.title %></a><%= s.start_time && s.start_time !== 'TBD' ? ' · ' + s.start_time : '' %></div>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-          <span class="badge-status status-<%= s.status %>"><%= s.status === 'pending' ? 'Awaiting confirmation' : s.status === 'confirmed' ? 'Confirmed' : 'Not needed' %></span>
-          <% if (s.status !== 'declined') { %>
-          <form method="post" action="/my/<%= v.token %>/cancel/<%= s.id %>" data-confirm="Cancel this role?">
-            <input type="hidden" name="_csrf" value="<%= csrf %>">
-            <button class="btn btn-sm btn-outline-secondary">Cancel</button>
-          </form>
-          <% } %>
+      <div class="slot-row">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <div class="fw-semibold"><%= s.role %></div>
+            <div class="small muted"><a href="/events/<%= s.slug %>"><%= fmtShort(s.event_date) %> · <%= s.title %></a><%= s.start_time && s.start_time !== 'TBD' ? ' · ' + s.start_time : '' %><%= s.location ? ' · ' + s.location : '' %></div>
+            <% if (s.rehearsal) { %><div class="small">Rehearsal: <%= s.rehearsal %></div><% } %>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge-status status-<%= s.status %>"><%= s.status === 'pending' ? 'Please reply' : s.status === 'confirmed' ? 'Confirmed' : 'Declined' %></span>
+            <% if (s.status !== 'confirmed') { %>
+              <form method="post" action="/my/<%= v.token %>/respond/<%= s.id %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="answer" value="accept"><button class="btn btn-sm btn-gold">I'll be there</button></form>
+            <% } %>
+            <% if (s.status !== 'declined') { %>
+              <form method="post" action="/my/<%= v.token %>/respond/<%= s.id %>" data-confirm="Let the team know you can't serve in this role?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="answer" value="decline"><button class="btn btn-sm btn-outline-secondary">Can't make it</button></form>
+            <% } %>
+          </div>
         </div>
       </div>
     <% }) %>
   </div>
-  <p class="mt-3"><a href="/signup">Sign up for more roles</a></p>
+
+  <div class="card p-4">
+    <h2 class="h5">What you told us</h2>
+    <dl class="dl mb-0">
+      <dt>Pool</dt><dd><%= v.kind === 'lector' ? 'Lector' : 'Servers & other ministries' %></dd>
+      <% if (v.kind !== 'lector') { %><dt>Ministries</dt><dd><%= interests.join(', ') || '—' %></dd><% } %>
+      <dt>Available for</dt><dd><% if (!availEvents.length) { %>—<% } %><% availEvents.forEach(e => { %><div><%= fmtShort(e.event_date) %> · <%= e.title %></div><% }) %></dd>
+      <dt>Contact</dt><dd class="mb-0"><%= v.email %> · <%= v.phone %> · <%= v.community %></dd>
+    </dl>
+    <p class="small muted mt-3 mb-0">Need to change something? Reply to the liturgy team<%= settings.contact_email ? ' at ' + settings.contact_email : '' %>.</p>
+  </div>
 </main>
 <%- include('partials/foot') %>

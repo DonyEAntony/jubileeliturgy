@@ -7,17 +7,19 @@ Stack: Node.js 22.13+ (uses the built-in `node:sqlite`, so there are no native a
 ## What it does
 
 **Public (no login)**
-- `/`: all celebrations with celebrant, homilist and how many places are still open
-- `/events/<slug>`: details for one celebration (time, room, readings, Adoration) and its roles with fill bars
-- `/signup`: volunteers pick roles across any celebrations and fill in the recruitment fields from the master plan. Full roles are disabled, and capacity is re-checked when the form is submitted.
-- `/my/<private-link>`: each volunteer gets a private link to check their status ("Awaiting confirmation", "Confirmed") or cancel a role
-- `/resources`: editable "what to expect" page
+- `/`: all celebrations with celebrant, homilist and how many places are still to fill
+- `/events/<slug>`: details for one celebration (time, room, readings, Adoration) and its ministries with fill bars. Names are never shown publicly.
+- `/signup`: **common sign-up** for altar servers and every other ministry. Volunteers choose the ministries they'd like and the celebrations they can be at. Nobody picks a specific Mass role.
+- `/lectors`: **lector sign-up**. Lectors give the celebrations they can be at.
+- `/my/<private-link>`: each volunteer's private page. It shows the assignments coordinators made, with **I'll be there** and **Can't make it** buttons.
+- `/resources`: an editable "what to expect" page
 
 **Coordinators (`/login`)**
-- Dashboard: totals, a roster table for each celebration, and the latest sign-ups
-- Manage a celebration: edit every detail, add, edit or remove roles and counts, confirm or decline each volunteer, remove a sign-up
-- Run sheet: a printable roster of confirmed ministers, with phone numbers and a "present" column
-- Volunteers: search everyone and see their roles; Export CSV of all sign-ups
+- Dashboard: totals, a roster for each celebration, the **volunteer pool** (lectors, common, unassigned) and interest per ministry against places needed
+- Manage a celebration: edit details, add or edit roles (each role is filled from the **lector** or the **common** pool), and **Assign** people. The assign list ranks volunteers as "available and asked for this ministry", then "available, other ministries", then everyone else, and flags anyone already serving at that Mass.
+- Statuses: **Assigned** (awaiting the volunteer's reply), **Confirmed**, **Declined**
+- Run sheet: a printable roster of everyone assigned, with phone numbers and a "present" column
+- Volunteer pool: filter by pool, ministry, availability or "not yet assigned"; download the **Pool CSV** or the **Assignments CSV**
 - Drafts: a new celebration starts hidden until you tick "Published"
 
 **Admins only**

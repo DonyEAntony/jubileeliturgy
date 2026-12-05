@@ -28,18 +28,18 @@
   </div>
 
   <table class="table table-sm table-bordered align-middle">
-    <thead class="table-light"><tr><th style="width:24%">Role</th><th>Confirmed ministers</th><th style="width:20%">Mobile</th><th style="width:8%" class="text-center">Present</th></tr></thead>
+    <thead class="table-light"><tr><th style="width:24%">Role</th><th>Ministers</th><th style="width:20%">Mobile</th><th style="width:8%" class="text-center">Present</th></tr></thead>
     <tbody>
       <% ev.slots.forEach(s => { const rows = Math.max(s.needed, s.signups.length, 1); for (let i = 0; i < rows; i++) { const g = s.signups[i]; %>
         <tr>
           <% if (i === 0) { %><td rowspan="<%= rows %>"><strong><%= s.role %></strong><div class="small muted"><%= s.signups.length %>/<%= s.needed %></div></td><% } %>
-          <td><%= g ? g.name : '' %><% if (g) { %> <span class="small muted">· <%= g.community %></span><% } else { %><span class="small text-danger">open</span><% } %></td>
+          <td><%= g ? g.name : '' %><% if (g) { %> <span class="small muted">· <%= g.community %></span><% if (g.status === 'pending') { %> <span class="small" style="color:var(--wait)">(awaiting reply)</span><% } %><% } else { %><span class="small text-danger">open</span><% } %></td>
           <td class="small"><%= g ? g.phone : '' %></td>
           <td class="text-center">☐</td>
         </tr>
       <% } }) %>
     </tbody>
   </table>
-  <p class="small muted">Only confirmed sign-ups are listed. Printed <%= printedAt %> (Eastern).</p>
+  <p class="small muted">Lists everyone assigned; people who have not yet accepted are marked "awaiting reply". Printed <%= printedAt %> (Eastern).</p>
 </main>
 <%- include('../partials/foot') %>

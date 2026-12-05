@@ -1,40 +1,63 @@
 <%- include('partials/head') %>
-<main class="container mt-4">
-  <h1 class="mb-1">Sign up to serve</h1>
-  <p class="muted mb-4">Choose the roles you would like, then tell us about yourself. A coordinator will confirm each assignment with you.</p>
+<main class="container mt-4" style="max-width:960px">
+  <div class="d-flex flex-wrap gap-2 mb-3 no-print">
+    <a class="btn btn-sm <%= kind === 'general' ? 'btn-navy' : 'btn-outline-secondary' %>" href="/signup">Servers &amp; other ministries</a>
+    <a class="btn btn-sm <%= kind === 'lector' ? 'btn-navy' : 'btn-outline-secondary' %>" href="/lectors">Lectors</a>
+  </div>
+
+  <h1 class="mb-1"><%= title %></h1>
+  <% if (kind === 'lector') { %>
+    <p class="muted mb-4">Proclaim the Word at UPSTREAM. Tell us which celebrations you can be at. The liturgy team assigns the readings and will confirm with you.</p>
+  <% } else { %>
+    <p class="muted mb-4">Altar servers, sacristans, music, hospitality, decor and more. Choose the ministries you'd like and the celebrations you can be at. The liturgy team makes all assignments and will confirm with you. <a href="/lectors">Want to be a lector?</a></p>
+  <% } %>
 
   <% if (errors.length) { %>
     <div class="alert alert-danger"><ul class="mb-0"><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div>
   <% } %>
 
-  <form method="post" action="/signup" novalidate>
+  <form method="post" action="<%= action %>" novalidate>
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
 
-    <div class="section-title mb-2">1 · Choose your roles</div>
-    <% events.forEach(ev => { %>
-      <div class="card p-3 p-md-4 mb-3" id="ev-<%= ev.slug %>" <% if (focus === ev.slug) { %>style="border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-soft)"<% } %>>
-        <div class="d-flex flex-wrap justify-content-between align-items-baseline mb-3 gap-2">
-          <h2 class="h5 mb-0"><%= fmtShort(ev.event_date) %> · <%= ev.title %></h2>
-          <a class="small" href="/events/<%= ev.slug %>" target="_blank" rel="noopener">Details</a>
-        </div>
-        <div class="row g-2">
-          <% ev.slots.filter(s => s.open_signup).forEach(s => { const full = s.open <= 0; const checked = selected.includes(s.id); %>
-            <div class="col-sm-6 col-lg-4">
-              <div class="choose-slot <%= full && !checked ? 'full' : '' %>">
-                <div class="form-check mb-0">
-                  <input class="form-check-input" type="checkbox" name="slot_ids" value="<%= s.id %>" id="slot-<%= s.id %>" <%= checked ? 'checked' : '' %> <%= full && !checked ? 'disabled' : '' %>>
-                  <label class="form-check-label" for="slot-<%= s.id %>"><%= s.role %></label>
-                </div>
-                <div class="small muted ms-4"><%= full ? 'Full' : s.open + ' open' %></div>
+    <% let step = 1; %>
+    <% if (kind === 'general') { %>
+    <div class="section-title mb-2"><%= step++ %> · Ministries you'd like to serve in</div>
+    <div class="card p-3 p-md-4 mb-3">
+      <div class="row g-2">
+        <% ministries.forEach((m, i) => { %>
+          <div class="col-sm-6 col-lg-4">
+            <div class="choose-slot">
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" name="interests" value="<%= m.role %>" id="m-<%= i %>" <%= interests.includes(m.role) ? 'checked' : '' %>>
+                <label class="form-check-label" for="m-<%= i %>"><%= m.role %></label>
               </div>
+              <% if (m.description) { %><div class="small muted ms-4"><%= m.description %></div><% } %>
             </div>
-          <% }) %>
-        </div>
+          </div>
+        <% }) %>
       </div>
-    <% }) %>
+    </div>
+    <% } %>
 
-    <div class="section-title mt-4 mb-2">2 · About you</div>
+    <div class="section-title mt-4 mb-2"><%= step++ %> · Celebrations you can be at</div>
+    <div class="card p-3 p-md-4 mb-3">
+      <div class="row g-2">
+        <% events.forEach(ev => { %>
+          <div class="col-md-6">
+            <div class="choose-slot">
+              <div class="form-check mb-0">
+                <input class="form-check-input" type="checkbox" name="availability" value="<%= ev.id %>" id="a-<%= ev.id %>" <%= availability.includes(ev.id) ? 'checked' : '' %>>
+                <label class="form-check-label" for="a-<%= ev.id %>"><strong><%= fmtShort(ev.event_date) %></strong> · <%= ev.title %></label>
+              </div>
+              <div class="small muted ms-4"><%= ev.rite === 'Roman' ? 'Roman Rite' : ev.rite %><%= ev.start_time && ev.start_time !== 'TBD' ? ' · ' + ev.start_time : '' %></div>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+
+    <div class="section-title mt-4 mb-2"><%= step++ %> · About you</div>
     <div class="card p-3 p-md-4 mb-3">
       <div class="row g-3">
         <div class="col-md-6"><label class="form-label" for="name">Full name *</label><input class="form-control" id="name" name="name" value="<%= form.name || '' %>" autocomplete="name" required></div>
@@ -50,19 +73,19 @@
             <% ['', 'Roman (Latin)', 'Syro-Malabar', 'Syro-Malankara', 'Other'].forEach(o => { %><option value="<%= o %>" <%= form.rite === o ? 'selected' : '' %>><%= o || 'Choose…' %></option><% }) %>
           </select>
         </div>
-        <div class="col-md-6"><label class="form-label" for="languages">Languages you can read or sing in</label><input class="form-control" id="languages" name="languages" placeholder="e.g. English, Malayalam" value="<%= form.languages || '' %>"></div>
-        <div class="col-12"><label class="form-label" for="experience">Experience and training</label><textarea class="form-control" id="experience" name="experience" rows="3" placeholder="e.g. Lector at my parish for 3 years; commissioned EMHC; altar server including thurifer"><%= form.experience || '' %></textarea></div>
-        <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="lead" name="willing_to_lead" value="1" <%= form.willing_to_lead ? 'checked' : '' %>><label class="form-check-label" for="lead">I'm willing to lead or train a team for my role</label></div></div>
+        <div class="col-md-6"><label class="form-label" for="languages"><%= kind === 'lector' ? 'Languages you can proclaim in' : 'Languages you can read or sing in' %></label><input class="form-control" id="languages" name="languages" placeholder="e.g. English, Malayalam" value="<%= form.languages || '' %>"></div>
+        <div class="col-12"><label class="form-label" for="experience">Experience and training</label><textarea class="form-control" id="experience" name="experience" rows="3" placeholder="<%= kind === 'lector' ? 'e.g. Lector at my parish for 3 years; trained by our diocese' : 'e.g. Altar server for 5 years, including thurifer; commissioned EMHC' %>"><%= form.experience || '' %></textarea></div>
+        <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="lead" name="willing_to_lead" value="1" <%= form.willing_to_lead ? 'checked' : '' %>><label class="form-check-label" for="lead">I'm willing to lead or train a team</label></div></div>
         <div class="col-md-6"><label class="form-label" for="accessibility">Accessibility needs</label><input class="form-control" id="accessibility" name="accessibility" value="<%= form.accessibility || '' %>"></div>
         <div class="col-md-6"><label class="form-label" for="notes">Anything else?</label><input class="form-control" id="notes" name="notes" value="<%= form.notes || '' %>"></div>
-        <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="consent" name="consent" value="1" required><label class="form-check-label" for="consent">The UPSTREAM liturgy team may contact me about my sign-up. *</label></div></div>
+        <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="consent" name="consent" value="1" required><label class="form-check-label" for="consent">The UPSTREAM liturgy team may contact me about serving. *</label></div></div>
       </div>
     </div>
 
     <div class="sticky-submit">
       <div class="d-flex justify-content-between align-items-center">
-        <span id="chosen-count" class="muted small"></span>
-        <button class="btn btn-gold btn-lg">Submit sign-up</button>
+        <span class="muted small">A coordinator will assign you and confirm with you.</span>
+        <button class="btn btn-gold btn-lg">Submit</button>
       </div>
     </div>
   </form>

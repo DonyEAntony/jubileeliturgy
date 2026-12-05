@@ -26,16 +26,16 @@
     <div class="col-xl-7 order-xl-2" id="roles">
       <div class="card p-3 p-md-4 mb-4">
         <div class="d-flex justify-content-between align-items-center mb-1">
-          <h2 class="h4 mb-0">Roles and volunteers</h2>
-          <span class="small muted"><%= ev.totals.confirmed %> confirmed · <%= ev.totals.pending %> pending · <%= ev.totals.open %> open</span>
+          <h2 class="h4 mb-0">Roles and assignments</h2>
+          <span class="small muted"><%= ev.totals.confirmed %> confirmed · <%= ev.totals.pending %> awaiting reply · <%= ev.totals.open %> to fill</span>
         </div>
         <% ev.slots.forEach(s => { %>
           <div class="slot-row" id="slot-<%= s.id %>">
             <div class="d-flex justify-content-between align-items-start gap-2">
               <div>
                 <span class="fw-semibold"><%= s.role %></span>
-                <span class="small muted ms-1"><%= s.confirmed %>/<%= s.needed %> confirmed<%= s.pending ? ', ' + s.pending + ' pending' : '' %></span>
-                <% if (!s.open_signup) { %><span class="badge text-bg-light ms-1">not on public form</span><% } %>
+                <span class="small muted ms-1"><%= s.confirmed + s.pending %>/<%= s.needed %> assigned<%= s.pending ? ' · ' + s.pending + ' awaiting reply' : '' %></span>
+                <span class="badge text-bg-light ms-1"><%= s.pool === 'lector' ? 'lector pool' : 'common pool' %></span>
               </div>
               <button class="btn btn-sm btn-link p-0" type="button" data-bs-toggle="collapse" data-bs-target="#edit-<%= s.id %>">Edit role</button>
             </div>
@@ -47,7 +47,7 @@
                 <div class="col-md-4"><label class="form-label small">Role</label><input class="form-control form-control-sm" name="role" value="<%= s.role %>"></div>
                 <div class="col-md-2"><label class="form-label small">Needed</label><input class="form-control form-control-sm" type="number" min="0" name="needed" value="<%= s.needed %>"></div>
                 <div class="col-md-6"><label class="form-label small">Description</label><input class="form-control form-control-sm" name="description" value="<%= s.description || '' %>"></div>
-                <div class="col-md-6"><div class="form-check"><input class="form-check-input" type="checkbox" name="open_signup" value="1" id="os-<%= s.id %>" <%= s.open_signup ? 'checked' : '' %>><label class="form-check-label small" for="os-<%= s.id %>">Show on public sign-up form</label></div></div>
+                <div class="col-md-6"><label class="form-label small">Filled from</label><select class="form-select form-select-sm" name="pool"><option value="general" <%= s.pool !== 'lector' ? 'selected' : '' %>>Common sign-up (listed as a ministry)</option><option value="lector" <%= s.pool === 'lector' ? 'selected' : '' %>>Lector sign-up</option></select></div>
                 <div class="col-md-6 text-end"><button class="btn btn-sm btn-navy">Save role</button></div>
               </form>
               <form method="post" action="/admin/slots/<%= s.id %>/delete" class="text-end mb-2" data-confirm="Remove this role<%= s.signups.length ? ' and its ' + s.signups.length + ' sign-up(s)' : '' %>?">
@@ -56,7 +56,7 @@
               </form>
             </div>
 
-            <% if (!s.signups.length) { %><div class="small muted">No sign-ups yet.</div><% } %>
+            <% if (!s.signups.length) { %><div class="small muted">Nobody assigned yet.</div><% } %>
             <% s.signups.forEach(g => { %>
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-top small">
                 <div>
@@ -70,7 +70,7 @@
                     <input type="hidden" name="_csrf" value="<%= csrf %>">
                     <input type="hidden" name="coordinator_note" value="<%= g.coordinator_note || '' %>">
                     <select class="form-select form-select-sm badge-status status-<%= g.status %>" name="status" data-autosubmit aria-label="Status for <%= g.name %>">
-                      <% ['pending', 'confirmed', 'declined'].forEach(st => { %><option value="<%= st %>" <%= g.status === st ? 'selected' : '' %>><%= st[0].toUpperCase() + st.slice(1) %></option><% }) %>
+                      <% [['pending', 'Assigned'], ['confirmed', 'Confirmed'], ['declined', 'Declined']].forEach(([st, label]) => { %><option value="<%= st %>" <%= g.status === st ? 'selected' : '' %>><%= label %></option><% }) %>
                     </select>
                   </form>
                   <form method="post" action="/admin/signups/<%= g.id %>/delete" data-confirm="Remove <%= g.name %> from <%= s.role %>?">
@@ -80,6 +80,17 @@
                 </div>
               </div>
             <% }) %>
+            <% const nCand = s.candidates[0].length + s.candidates[1].length + s.candidates[2].length; %>
+            <form method="post" action="/admin/slots/<%= s.id %>/assign" class="d-flex gap-2 mt-2">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <select class="form-select form-select-sm" name="volunteer_id" required aria-label="Choose someone to assign as <%= s.role %>" <%= nCand ? '' : 'disabled' %>>
+                <option value=""><%= nCand ? 'Assign someone… (' + s.candidates[0].length + ' available and interested)' : 'No volunteers in the pool yet' %></option>
+                <% [['Available and asked for this ministry', 0], ['Available, other ministries', 1], ['Everyone else (not available or other pool)', 2]].forEach(([label, t]) => { if (s.candidates[t].length) { %>
+                  <optgroup label="<%= label %>"><% s.candidates[t].forEach(c => { %><option value="<%= c.id %>"><%= c.label %></option><% }) %></optgroup>
+                <% } }) %>
+              </select>
+              <button class="btn btn-sm btn-navy text-nowrap" <%= nCand ? '' : 'disabled' %>>Assign</button>
+            </form>
           </div>
         <% }) %>
       </div>
@@ -91,7 +102,7 @@
           <div class="col-md-5"><label class="form-label small">Role</label><input class="form-control" name="role" placeholder="e.g. Cross bearer" required></div>
           <div class="col-md-2"><label class="form-label small">Needed</label><input class="form-control" type="number" min="0" name="needed" value="1"></div>
           <div class="col-md-5"><label class="form-label small">Description</label><input class="form-control" name="description"></div>
-          <div class="col-md-8"><div class="form-check"><input class="form-check-input" type="checkbox" name="open_signup" value="1" id="os-new" checked><label class="form-check-label small" for="os-new">Show on public sign-up form</label></div></div>
+          <div class="col-md-8"><label class="form-label small">Filled from</label><select class="form-select" name="pool"><option value="general">Common sign-up (listed as a ministry)</option><option value="lector">Lector sign-up</option></select></div>
           <div class="col-md-4 text-end"><button class="btn btn-navy">Add role</button></div>
         </form>
       </div>
