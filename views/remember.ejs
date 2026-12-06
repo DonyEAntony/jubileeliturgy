@@ -1,0 +1,35 @@
+<%- include('partials/head') %>
+<main class="container mt-4" style="max-width:760px">
+  <div class="section-title mb-1">In memoriam</div>
+  <h1 class="mb-1">Remembering our departed</h1>
+  <p class="muted mb-4">During the Jubilee Masses we will pray for members of the Jesus Youth family who have gone before us. Share the name of someone who has died, with a few words about their life and their part in Jesus Youth. The liturgy team will choose the Mass at which they are remembered.</p>
+
+  <% if (errors.length) { %>
+    <div class="alert alert-danger"><ul class="mb-0"><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div>
+  <% } %>
+
+  <form method="post" action="/remember" class="card p-4" novalidate>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="row g-3">
+      <div class="col-md-8"><label class="form-label" for="name">Full name of the person *</label><input class="form-control" id="name" name="name" value="<%= form.name || '' %>" required></div>
+      <div class="col-md-4"><label class="form-label" for="date_of_death">Date of death *</label><input class="form-control" id="date_of_death" name="date_of_death" type="date" value="<%= form.date_of_death || '' %>" max="<%= new Date().toISOString().slice(0, 10) %>" required></div>
+      <div class="col-md-6"><label class="form-label" for="community">Jesus Youth community or region</label><input class="form-control" id="community" name="community" value="<%= form.community || '' %>" placeholder="e.g. Jesus Youth Houston"></div>
+      <div class="col-md-6"><label class="form-label" for="relationship">Your relationship to them</label><input class="form-control" id="relationship" name="relationship" value="<%= form.relationship || '' %>" placeholder="e.g. Friend, prayer group member, sister"></div>
+      <div class="col-12">
+        <label class="form-label" for="involvement">Involvement in Jesus Youth *</label>
+        <textarea class="form-control" id="involvement" name="involvement" rows="3" maxlength="1500" placeholder="e.g. Member since 2004; led the music ministry in Dallas; served on the national core team" required><%= form.involvement || '' %></textarea>
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="biography">Short biography *</label>
+        <textarea class="form-control" id="biography" name="biography" rows="5" maxlength="2500" placeholder="A few sentences about their life and faith." required><%= form.biography || '' %></textarea>
+        <div class="form-text">A short paragraph is enough. It may be read aloud or printed for the celebrant.</div>
+      </div>
+      <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="permission" name="permission" value="1" required><label class="form-check-label" for="permission">I'm sharing this with the family's blessing, and the liturgy team may read this name and biography at the conference. *</label></div></div>
+    </div>
+    <div class="d-flex justify-content-between align-items-center mt-4">
+      <a class="small" href="/me#memorials">Names I've submitted</a>
+      <button class="btn btn-gold btn-lg">Submit name</button>
+    </div>
+  </form>
+</main>
+<%- include('partials/foot') %>

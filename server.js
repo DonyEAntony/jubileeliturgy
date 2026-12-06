@@ -10,6 +10,7 @@ const bcrypt = require('bcryptjs');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const db = require('./db');
+const seed = require('./seed');
 
 const app = express();
 const PROD = process.env.NODE_ENV === 'production';
@@ -131,8 +132,9 @@ const q = {
 };
 
 function withStats(ev) {
-  const slots = q.slotStats.all(ev.id).map(s => ({ ...s, taken: s.confirmed + s.pending, open: Math.max(0, s.needed - s.confirmed - s.pending) }));
-  const totals = slots.reduce((t, s) => ({ needed: t.needed + s.needed, confirmed: t.confirmed + s.confirmed, pending: t.pending + s.pending, open: t.open + s.open }), { needed: 0, confirmed: 0, pending: 0, open: 0 });
+  const slots = q.slotStats.all(ev.id).map(s => ({ ...s, external: s.pool === 'external', taken: s.confirmed + s.pending,
+    open: s.pool === 'external' ? 0 : Math.max(0, s.needed - s.confirmed - s.pending) }));
+  const totals = slots.filter(s => !s.external).reduce((t, s) => ({ needed: t.needed + s.needed, confirmed: t.confirmed + s.confirmed, pending: t.pending + s.pending, open: t.open + s.open }), { needed: 0, confirmed: 0, pending: 0, open: 0 });
   return { ...ev, slots, totals };
 }
 
@@ -266,22 +268,41 @@ const KINDS = {
   general: { path: '/signup', title: 'Sign up to serve' },
   lector: { path: '/lectors', title: 'Sign up as a lector' },
 };
-function ministryOptions() {
-  const rows = db.prepare(`SELECT s.role, s.description FROM slots s JOIN events e ON e.id = s.event_id
-    WHERE e.published = 1 AND s.pool = 'general' ORDER BY e.event_date, e.sort, s.sort, s.id`).all();
+// Sign-up options for a pool ('general' = common form, 'lector' = lector form), in order of first appearance.
+// Several roles can share one option (e.g. Thurifer and Mitre bearer are signed up for as "Altar server – Roman Rite").
+const RITE_LABEL = { Roman: 'Roman Rite', 'Syro-Malabar': 'Holy Qurbana (Syro-Malabar)' };
+function signupOptions(pool, { publishedOnly = true } = {}) {
+  const rows = db.prepare(`SELECT s.signup_as AS name, s.description, s.pool, e.rite FROM slots s JOIN events e ON e.id = s.event_id
+    WHERE ${publishedOnly ? 'e.published = 1 AND ' : ''}s.pool != 'external' AND s.signup_as IS NOT NULL ${pool ? 'AND s.pool = @pool' : ''}
+    ORDER BY e.event_date, e.sort, s.sort, s.id`).all(pool ? { pool } : {});
   const seen = new Map();
-  for (const r of rows) if (!seen.has(r.role)) seen.set(r.role, { role: r.role, description: r.description });
-  return [...seen.values()];
+  for (const r of rows) {
+    if (!seen.has(r.name)) seen.set(r.name, { name: r.name, pool: r.pool, description: seed.groupDescriptions[r.name] || r.description, rites: new Set() });
+    seen.get(r.name).rites.add(r.rite);
+  }
+  return [...seen.values()].map(o => {
+    const rites = [...o.rites];
+    return { ...o, rites, riteLabel: rites.length === 1 ? (RITE_LABEL[rites[0]] || rites[0]) : 'All celebrations' };
+  });
 }
+// Which of a volunteer's choices fall in each pool.
+function membership(interests, optionPools = new Map(signupOptions(null, { publishedOnly: false }).map(o => [o.name, o.pool]))) {
+  const m = { general: [], lector: [] };
+  for (const i of interests) { const pool = optionPools.get(i); if (pool && m[pool]) m[pool].push(i); }
+  return m;
+}
+const externalTeams = () => db.prepare(`SELECT s.handled_by AS team, GROUP_CONCAT(DISTINCT s.role) AS roles FROM slots s JOIN events e ON e.id = s.event_id
+  WHERE e.published = 1 AND s.pool = 'external' GROUP BY s.handled_by ORDER BY s.handled_by`).all();
+
 const PROFILE_FIELDS = ['name', 'phone', 'community', 'state', 'arrival', 'departure', 'rite', 'languages', 'experience', 'accessibility', 'notes'];
 function renderSignup(req, res, kind, extra = {}, status = 200) {
   const v = req.volunteer;
   const k = KINDS[kind];
   res.status(status).render('signup', {
     title: k.title, kind, action: k.path, events: q.publishedEvents.all(),
-    ministries: kind === 'general' ? ministryOptions() : [],
+    options: signupOptions(kind), externalTeams: kind === 'general' ? externalTeams() : [],
     form: { ...v }, interests: parseList(v.interests), availability: parseList(v.availability), errors: [],
-    alreadyIn: kind === 'lector' ? !!v.lector : parseList(v.interests).length > 0,
+    alreadyIn: membership(parseList(v.interests))[kind].length > 0,
     ...extra,
   });
 }
@@ -299,21 +320,24 @@ for (const kind of Object.keys(KINDS)) {
     const willing = b.willing_to_lead ? 1 : 0;
     const validEvents = new Set(q.publishedEvents.all().map(e => e.id));
     const availability = [...new Set([].concat(b.availability || []).map(x => toInt(x, -1)))].filter(id => validEvents.has(id));
-    const validRoles = new Set(ministryOptions().map(m => m.role));
-    const interests = [...new Set([].concat(b.interests || []).map(x => clean(x, 120)))].filter(r => validRoles.has(r));
+    const valid = new Set(signupOptions(kind).map(o => o.name));
+    const chosen = [...new Set([].concat(b.interests || []).map(x => clean(x, 120)))].filter(r => valid.has(r));
 
     const errors = [];
     if (!form.name) errors.push('Please enter your name.');
     if (!form.phone) errors.push('Please enter a mobile number so coordinators can reach you on site.');
     if (!form.community) errors.push('Please enter your Jesus Youth community or parish.');
-    if (kind === 'general' && !interests.length) errors.push('Please choose at least one ministry.');
+    if (!chosen.length) errors.push(kind === 'lector' ? 'Please choose Roman Rite, Holy Qurbana or both.' : 'Please choose at least one ministry.');
     if (!availability.length) errors.push('Please choose at least one celebration you are available for.');
     if (!b.consent) errors.push('Please confirm that the liturgy team may contact you about serving.');
-    if (errors.length) return renderSignup(req, res, kind, { form: { ...v, ...form, willing_to_lead: willing }, interests, availability, errors }, 400);
+    if (errors.length) return renderSignup(req, res, kind, { form: { ...v, ...form, willing_to_lead: willing }, interests: chosen, availability, errors }, 400);
 
-    db.prepare(`UPDATE volunteers SET ${PROFILE_FIELDS.map(f => `${f}=@${f}`).join(',')}, willing_to_lead=@willing, availability=@availability
-      ${kind === 'lector' ? ', lector = 1' : ', interests = @interests'} WHERE id = @id`)
-      .run({ ...form, willing, availability: JSON.stringify(availability), ...(kind === 'lector' ? {} : { interests: JSON.stringify(interests) }), id: v.id });
+    // Replace this pool's choices; keep the other pool's.
+    const other = membership(parseList(v.interests))[kind === 'lector' ? 'general' : 'lector'];
+    const interests = [...other, ...chosen];
+    db.prepare(`UPDATE volunteers SET ${PROFILE_FIELDS.map(f => `${f}=@${f}`).join(',')}, willing_to_lead=@willing, availability=@availability,
+      interests=@interests, lector=@lector WHERE id = @id`)
+      .run({ ...form, willing, availability: JSON.stringify(availability), interests: JSON.stringify(interests), lector: membership(interests).lector.length ? 1 : 0, id: v.id });
     flash(req, 'success', kind === 'lector'
       ? "You're in the lector pool. The liturgy team will assign readings and they'll appear here."
       : "Thank you! You're in the volunteer pool. Your assignments will appear here once the team makes them.");
@@ -331,8 +355,10 @@ app.get('/me', requireVolunteer, (req, res) => {
   const v = req.volunteer;
   const avail = new Set(parseList(v.availability));
   res.render('me', {
-    title: 'My assignments', v, interests: parseList(v.interests),
+    title: 'My assignments', v, mine: membership(parseList(v.interests)),
     availEvents: q.events.all().filter(e => avail.has(e.id)), signups: volunteerSignups.all(v.id),
+    memorials: db.prepare(`SELECT m.id, m.name, m.date_of_death, e.title AS event_title, e.event_date
+      FROM memorials m LEFT JOIN events e ON e.id = m.event_id WHERE m.volunteer_id = ? ORDER BY m.created_at DESC`).all(v.id),
   });
 });
 
@@ -345,7 +371,8 @@ app.post('/me/respond/:id', requireVolunteer, (req, res) => {
 
 app.post('/me/leave', requireVolunteer, (req, res) => {
   const pool = req.body.pool === 'lector' ? 'lector' : 'general';
-  db.prepare(pool === 'lector' ? 'UPDATE volunteers SET lector = 0 WHERE id = ?' : "UPDATE volunteers SET interests = '[]' WHERE id = ?").run(req.volunteer.id);
+  const keep = membership(parseList(req.volunteer.interests))[pool === 'lector' ? 'general' : 'lector'];
+  db.prepare('UPDATE volunteers SET interests = ?, lector = ? WHERE id = ?').run(JSON.stringify(keep), pool === 'lector' ? 0 : (keep.length ? 1 : 0), req.volunteer.id);
   flash(req, 'success', pool === 'lector' ? "You've left the lector pool. Existing assignments stay until a coordinator changes them." : "You've left the volunteer pool. Existing assignments stay until a coordinator changes them.");
   res.redirect('/me');
 });
@@ -359,6 +386,44 @@ app.post('/me/password', requireVolunteer, (req, res) => {
   res.redirect('/me#account');
 });
 
+// ---------- In memoriam (login required) ----------
+const MEMORIAL_FIELDS = { name: 120, date_of_death: 10, community: 120, involvement: 1500, biography: 2500, relationship: 120 };
+function memorialFromBody(b) {
+  const m = {};
+  for (const [k, max] of Object.entries(MEMORIAL_FIELDS)) m[k] = clean(b[k], max);
+  return m;
+}
+function memorialErrors(m, b) {
+  const errors = [];
+  const today = new Date().toISOString().slice(0, 10);
+  if (!m.name) errors.push('Please enter the name of the person to be remembered.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.date_of_death) || isNaN(Date.parse(m.date_of_death))) errors.push('Please enter the date of death.');
+  else if (m.date_of_death > today) errors.push('The date of death cannot be in the future.');
+  if (!m.involvement) errors.push('Please describe their involvement in Jesus Youth.');
+  if (!m.biography) errors.push('Please write a short biography.');
+  if (!b.permission) errors.push("Please confirm that the family is comfortable with this being shared.");
+  return errors;
+}
+
+app.get('/remember', requireVolunteer, (req, res) => {
+  res.render('remember', { title: 'Remembering our departed', form: {}, errors: [] });
+});
+app.post('/remember', requireVolunteer, signupLimiter, (req, res) => {
+  const m = memorialFromBody(req.body);
+  const errors = memorialErrors(m, req.body);
+  if (errors.length) return res.status(400).render('remember', { title: 'Remembering our departed', form: m, errors });
+  db.prepare(`INSERT INTO memorials (volunteer_id, name, date_of_death, community, involvement, biography, relationship, submitter_name, submitter_email)
+    VALUES (@vid, @name, @date_of_death, @community, @involvement, @biography, @relationship, @sname, @semail)`)
+    .run({ ...m, vid: req.volunteer.id, sname: req.volunteer.name, semail: req.volunteer.email });
+  flash(req, 'success', `Thank you. ${m.name} will be remembered in prayer. The liturgy team will choose the Mass, and it will show under My assignments.`);
+  res.redirect('/me#memorials');
+});
+app.post('/me/memorials/:id/delete', requireVolunteer, (req, res) => {
+  const r = db.prepare('DELETE FROM memorials WHERE id = ? AND volunteer_id = ?').run(toInt(req.params.id), req.volunteer.id);
+  if (r.changes) flash(req, 'success', 'The name has been withdrawn.');
+  res.redirect('/me#memorials');
+});
+
 // Old private links from before accounts existed.
 app.get('/my/:token', (req, res) => res.redirect('/login?next=/me'));
 
@@ -369,31 +434,38 @@ admin.use(requireAuth);
 admin.get('/', (req, res) => {
   const events = q.events.all().map(withStats);
   const totals = events.reduce((t, e) => ({ needed: t.needed + e.totals.needed, confirmed: t.confirmed + e.totals.confirmed, pending: t.pending + e.totals.pending, open: t.open + e.totals.open }), { needed: 0, confirmed: 0, pending: 0, open: 0 });
-  const vols = db.prepare(`SELECT v.id, v.lector, v.interests, (SELECT COUNT(*) FROM signups g WHERE g.volunteer_id = v.id AND g.status != 'declined') AS n FROM volunteers v`).all()
-    .map(v => ({ ...v, interests: parseList(v.interests) })).filter(v => v.lector || v.interests.length);
-  const pool = { total: vols.length, lectors: vols.filter(v => v.lector).length, general: vols.filter(v => v.interests.length).length, unassigned: vols.filter(v => !v.n).length,
+  const opts = signupOptions(null, { publishedOnly: false });
+  const optPools = new Map(opts.map(o => [o.name, o.pool]));
+  const vols = db.prepare(`SELECT v.id, v.interests, (SELECT COUNT(*) FROM signups g WHERE g.volunteer_id = v.id AND g.status != 'declined') AS n FROM volunteers v`).all()
+    .map(v => ({ ...v, interests: parseList(v.interests), m: membership(parseList(v.interests), optPools) })).filter(v => v.m.lector.length || v.m.general.length);
+  const pool = { total: vols.length, lectors: vols.filter(v => v.m.lector.length).length, general: vols.filter(v => v.m.general.length).length, unassigned: vols.filter(v => !v.n).length,
     accounts: db.prepare('SELECT COUNT(*) AS n FROM volunteers WHERE password_hash IS NOT NULL').get().n };
   // Interest per ministry vs. places needed across all celebrations
-  const needByRole = db.prepare(`SELECT s.role, s.pool, SUM(s.needed) AS needed FROM slots s JOIN events e ON e.id = s.event_id GROUP BY s.role, s.pool ORDER BY s.pool DESC, MIN(e.event_date), MIN(s.sort)`).all();
+  const needBy = Object.fromEntries(db.prepare(`SELECT s.signup_as AS name, SUM(s.needed) AS needed FROM slots s WHERE s.pool != 'external' GROUP BY s.signup_as`).all().map(r => [r.name, r.needed]));
   const interest = {};
-  for (const v of vols) for (const r of [...(v.lector ? ['__lector'] : []), ...v.interests]) interest[r] = (interest[r] || 0) + 1;
-  const ministries = needByRole.map(r => ({ ...r, volunteers: r.pool === 'lector' ? (interest.__lector || 0) : (interest[r.role] || 0) }));
+  for (const v of vols) for (const r of v.interests) interest[r] = (interest[r] || 0) + 1;
+  const ministries = [...opts.filter(o => o.pool === 'lector'), ...opts.filter(o => o.pool !== 'lector')]
+    .map(o => ({ role: o.name, pool: o.pool, needed: needBy[o.name] || 0, volunteers: interest[o.name] || 0 }));
+  const teams = externalTeams();
+  const memorials = db.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(event_id IS NULL), 0) AS unassigned FROM memorials').get();
   const recent = db.prepare(`SELECT id, name, lector, interests, community, created_at FROM volunteers ORDER BY created_at DESC, id DESC LIMIT 10`).all()
     .map(v => ({ ...v, interests: parseList(v.interests) }));
-  res.render('admin/dashboard', { title: 'Dashboard', events, totals, pool, ministries, recent });
+  res.render('admin/dashboard', { title: 'Dashboard', events, totals, pool, ministries, teams, memorials, recent: recent.map(r => ({ ...r, m: membership(r.interests, optPools) })) });
 });
 
 // Everyone in the pool, annotated for one celebration: available? interested in this role? already serving?
 function candidatesFor(ev, slots) {
+  const optPools = new Map(signupOptions(null, { publishedOnly: false }).map(o => [o.name, o.pool]));
   const vols = db.prepare('SELECT id, name, lector, community, state, interests, availability, experience, willing_to_lead FROM volunteers ORDER BY name').all()
-    .map(v => ({ ...v, interests: parseList(v.interests), available: parseList(v.availability).includes(ev.id) }));
+    .map(v => { const interests = parseList(v.interests); return { ...v, interests, m: membership(interests, optPools), available: parseList(v.availability).includes(ev.id) }; });
   const serving = {}; // volunteer_id -> [role] at this celebration
   for (const s of slots) for (const g of s.signups) if (g.status !== 'declined') (serving[g.volunteer_id] = serving[g.volunteer_id] || []).push(s.role);
   return slots.map(s => {
+    if (s.pool === 'external') return { ...s, candidates: [[], [], []] };
     const onSlot = new Set(s.signups.map(g => g.volunteer_id));
     const list = vols.filter(v => !onSlot.has(v.id)).map(v => {
-      const inPool = s.pool === 'lector' ? !!v.lector : v.interests.length > 0;
-      const wants = s.pool === 'lector' ? !!v.lector : v.interests.includes(s.role);
+      const inPool = (v.m[s.pool] || []).length > 0;
+      const wants = v.interests.includes(s.signup_as);
       const tier = v.available && inPool && wants ? 0 : v.available && inPool ? 1 : 2;
       const also = serving[v.id] ? ` (already: ${serving[v.id].join(', ')})` : '';
       return { id: v.id, tier, label: `${v.name} · ${v.community || ''}${v.state ? ', ' + v.state : ''}${also}` };
@@ -407,12 +479,13 @@ admin.get('/events/:id', (req, res) => {
   if (!ev) return res.redirect('/admin');
   const full = withStats(ev);
   full.slots = candidatesFor(ev, full.slots.map(s => ({ ...s, signups: q.slotSignups.all(s.id) })));
-  res.render('admin/event', { title: ev.title, ev: full });
+  res.render('admin/event', { title: ev.title, ev: full, optionNames: signupOptions(null, { publishedOnly: false }).map(o => o.name) });
 });
 
 admin.post('/slots/:id/assign', (req, res) => {
   const s = q.slot.get(toInt(req.params.id));
   if (!s) return res.redirect('/admin');
+  if (s.pool === 'external') { flash(req, 'warning', `${s.role} is handled by ${s.handled_by || 'another team'}.`); return res.redirect(`/admin/events/${s.event_id}#slot-${s.id}`); }
   const vid = toInt(req.body.volunteer_id, -1);
   const v = db.prepare('SELECT id, name FROM volunteers WHERE id = ?').get(vid);
   if (v) {
@@ -462,13 +535,21 @@ admin.post('/events/:id/delete', requireAdmin, (req, res) => {
   res.redirect('/admin');
 });
 
+function slotFields(b, role) {
+  const pool = ['general', 'lector', 'external'].includes(b.pool) ? b.pool : 'general';
+  return pool === 'external'
+    ? { pool, signup_as: null, handled_by: clean(b.handled_by, 120) || 'Another team' }
+    : { pool, signup_as: clean(b.signup_as, 120) || role, handled_by: null };
+}
+
 admin.post('/events/:id/slots', (req, res) => {
   const id = toInt(req.params.id);
   const role = clean(req.body.role, 120);
   if (role) {
     const sort = db.prepare('SELECT COALESCE(MAX(sort),0)+1 AS s FROM slots WHERE event_id = ?').get(id).s;
-    db.prepare('INSERT INTO slots (event_id, role, description, needed, open_signup, sort, pool) VALUES (?,?,?,?,1,?,?)')
-      .run(id, role, clean(req.body.description, 400), toInt(req.body.needed, 1), sort, req.body.pool === 'lector' ? 'lector' : 'general');
+    const f = slotFields(req.body, role);
+    db.prepare('INSERT INTO slots (event_id, role, description, needed, open_signup, sort, pool, signup_as, handled_by) VALUES (?,?,?,?,1,?,?,?,?)')
+      .run(id, role, clean(req.body.description, 400), toInt(req.body.needed, 1), sort, f.pool, f.signup_as, f.handled_by);
     flash(req, 'success', `Added "${role}".`);
   }
   res.redirect(`/admin/events/${id}#roles`);
@@ -477,8 +558,10 @@ admin.post('/events/:id/slots', (req, res) => {
 admin.post('/slots/:id', (req, res) => {
   const s = q.slot.get(toInt(req.params.id));
   if (!s) return res.redirect('/admin');
-  db.prepare('UPDATE slots SET role=?, description=?, needed=?, pool=? WHERE id=?')
-    .run(clean(req.body.role, 120) || s.role, clean(req.body.description, 400), toInt(req.body.needed, s.needed), req.body.pool === 'lector' ? 'lector' : 'general', s.id);
+  const role = clean(req.body.role, 120) || s.role;
+  const f = slotFields(req.body, role);
+  db.prepare('UPDATE slots SET role=?, description=?, needed=?, pool=?, signup_as=?, handled_by=? WHERE id=?')
+    .run(role, clean(req.body.description, 400), toInt(req.body.needed, s.needed), f.pool, f.signup_as, f.handled_by, s.id);
   flash(req, 'success', 'Role updated.');
   res.redirect(`/admin/events/${s.event_id}#slot-${s.id}`);
 });
@@ -517,10 +600,12 @@ admin.get('/events/:id/runsheet', (req, res) => {
   if (!ev) return res.redirect('/admin');
   const full = withStats(ev);
   full.slots = full.slots.map(s => ({ ...s, signups: q.slotSignups.all(s.id).filter(g => g.status !== 'declined') }));
+  full.memorials = db.prepare('SELECT name, date_of_death, community FROM memorials WHERE event_id = ? ORDER BY name COLLATE NOCASE').all(ev.id);
   res.render('admin/runsheet', { title: `Run sheet · ${ev.title}`, ev: full, printedAt: new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }) });
 });
 
 function poolRows() {
+  const optPools = new Map(signupOptions(null, { publishedOnly: false }).map(o => [o.name, o.pool]));
   const events = Object.fromEntries(q.events.all().map(e => [e.id, e]));
   return db.prepare(`
     SELECT v.*, GROUP_CONCAT(CASE WHEN g.status != 'declined' THEN e.event_date || ' ' || s.role || ' (' || CASE g.status WHEN 'pending' THEN 'assigned' ELSE g.status END || ')' END, '; ') AS roles,
@@ -528,7 +613,7 @@ function poolRows() {
     FROM volunteers v LEFT JOIN signups g ON g.volunteer_id = v.id
       LEFT JOIN slots s ON s.id = g.slot_id LEFT JOIN events e ON e.id = s.event_id
     GROUP BY v.id ORDER BY v.name`).all().map(v => ({
-      ...v, interests: parseList(v.interests),
+      ...v, interests: parseList(v.interests), m: membership(parseList(v.interests), optPools),
       availEvents: parseList(v.availability).map(id => events[id]).filter(Boolean).sort((a, b) => a.event_date.localeCompare(b.event_date)),
     }));
 }
@@ -541,17 +626,17 @@ admin.get('/volunteers', (req, res) => {
   const ministry = clean(req.query.ministry, 120);
   const vols = poolRows().filter(v =>
     (!term || [v.name, v.email, v.community, v.state].some(x => (x || '').toLowerCase().includes(term))) &&
-    (!kind || (kind === 'lector' ? v.lector : kind === 'general' ? v.interests.length > 0 : !v.lector && !v.interests.length)) &&
+    (!kind || (kind === 'none' ? !v.m.lector.length && !v.m.general.length : v.m[kind].length > 0)) &&
     (!eventId || v.availEvents.some(e => e.id === eventId)) &&
     (!ministry || v.interests.includes(ministry)) &&
     (!unassigned || !v.n_active));
-  res.render('admin/volunteers', { title: 'Volunteers', vols, filters: { term, kind, eventId, unassigned, ministry }, events: q.events.all(), ministries: ministryOptions().map(m => m.role) });
+  res.render('admin/volunteers', { title: 'Volunteers', vols, filters: { term, kind, eventId, unassigned, ministry }, events: q.events.all(), ministries: signupOptions(null, { publishedOnly: false }).map(o => o.name) });
 });
 
 admin.get('/volunteers.csv', (req, res) => {
   const head = ['Pool', 'Name', 'Email', 'Phone', 'Community', 'State', 'Ministries', 'Available for', 'Current assignments', 'Arrival', 'Departure', 'Rite', 'Languages', 'Willing to lead', 'Experience', 'Accessibility', 'Notes', 'Signed up (UTC)'];
   const lines = [head.join(',')].concat(poolRows().map(v => [
-    [v.lector ? 'Lector' : '', v.interests.length ? 'Common' : ''].filter(Boolean).join(' + ') || 'Not signed up yet', v.name, v.email, v.phone, v.community, v.state, v.interests.join('; '),
+    [v.m.lector.length ? 'Lector' : '', v.m.general.length ? 'Common' : ''].filter(Boolean).join(' + ') || 'Not signed up yet', v.name, v.email, v.phone, v.community, v.state, v.interests.join('; '),
     v.availEvents.map(e => `${e.event_date} ${e.title}`).join('; '), v.roles || '', v.arrival, v.departure, v.rite, v.languages,
     v.willing_to_lead ? 'Yes' : 'No', v.experience, v.accessibility, v.notes, v.created_at,
   ].map(csvCell).join(',')));
@@ -595,6 +680,53 @@ admin.get('/export.csv', (req, res) => {
   const lines = [head.join(',')].concat(rows.map(r => Object.values(r).map((v, i) => csvCell(i === 13 ? (v ? 'Yes' : 'No') : i === 3 ? STATUS_LABEL[v] : v)).join(',')));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="upstream-liturgy-assignments.csv"');
+  res.send('﻿' + lines.join('\r\n'));
+});
+
+// ---------- In memoriam (coordinators) ----------
+const memorialsQuery = (where = '', params = {}) => db.prepare(`SELECT m.*, e.title AS event_title, e.event_date, e.start_time
+  FROM memorials m LEFT JOIN events e ON e.id = m.event_id ${where} ORDER BY m.name COLLATE NOCASE`).all(params);
+
+admin.get('/memorials', (req, res) => {
+  const f = { event: clean(req.query.event, 12), q: clean(req.query.q, 100).toLowerCase() };
+  let rows = memorialsQuery();
+  if (f.event === 'none') rows = rows.filter(m => !m.event_id);
+  else if (toInt(f.event)) rows = rows.filter(m => m.event_id === toInt(f.event));
+  if (f.q) rows = rows.filter(m => [m.name, m.community, m.submitter_name].some(x => (x || '').toLowerCase().includes(f.q)));
+  const counts = db.prepare('SELECT COUNT(*) AS total, SUM(event_id IS NULL) AS unassigned FROM memorials').get();
+  res.render('admin/memorials', { title: 'In memoriam', rows, filters: f, events: q.events.all(), counts });
+});
+
+admin.post('/memorials/:id/assign', (req, res) => {
+  const m = db.prepare('SELECT id, name FROM memorials WHERE id = ?').get(toInt(req.params.id));
+  if (m) {
+    const evId = toInt(req.body.event_id, 0);
+    const ev = evId ? q.eventById.get(evId) : null;
+    db.prepare('UPDATE memorials SET event_id = ?, admin_note = ? WHERE id = ?').run(ev ? ev.id : null, clean(req.body.admin_note, 500) || null, m.id);
+    flash(req, 'success', ev ? `${m.name} will be remembered at ${ev.title} (${fmtShort(ev.event_date)}).` : `${m.name} is no longer assigned to a Mass.`);
+  }
+  res.redirect(safeNext(req.body.back, '/admin/memorials'));
+});
+
+admin.post('/memorials/:id/delete', requireAdmin, (req, res) => {
+  db.prepare('DELETE FROM memorials WHERE id = ?').run(toInt(req.params.id));
+  flash(req, 'success', 'Name removed.');
+  res.redirect('/admin/memorials');
+});
+
+// Printable list for the celebrant: one celebration, or all grouped by celebration.
+admin.get('/memorials/print', (req, res) => {
+  const evId = toInt(req.query.event, 0);
+  const events = (evId ? [q.eventById.get(evId)].filter(Boolean) : q.events.all())
+    .map(e => ({ ...e, names: memorialsQuery('WHERE m.event_id = @id', { id: e.id }) })).filter(e => evId || e.names.length);
+  res.render('admin/memorials-print', { title: 'In memoriam · print', events, withBios: req.query.bios !== '0', printedAt: new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }) });
+});
+
+admin.get('/memorials.csv', (req, res) => {
+  const head = ['Name', 'Date of death', 'Community', 'Involvement in Jesus Youth', 'Biography', 'Remembered at', 'Mass date', 'Submitted by', 'Submitter email', 'Relationship', 'Coordinator note', 'Submitted (UTC)'];
+  const lines = [head.join(',')].concat(memorialsQuery().map(m => [m.name, m.date_of_death, m.community, m.involvement, m.biography, m.event_title || 'Not yet assigned', m.event_date || '', m.submitter_name, m.submitter_email, m.relationship, m.admin_note, m.created_at].map(csvCell).join(',')));
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="upstream-in-memoriam.csv"');
   res.send('﻿' + lines.join('\r\n'));
 });
 

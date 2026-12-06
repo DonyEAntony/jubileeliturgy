@@ -3,7 +3,7 @@
   <h1 class="h2 mb-1">My assignments</h1>
   <p class="muted mb-4"><%= v.name %> · <%= v.email %></p>
 
-  <% const inLector = !!v.lector, inCommon = interests.length > 0; %>
+  <% const inLector = mine.lector.length > 0, inCommon = mine.general.length > 0; %>
   <% if (!inLector && !inCommon) { %>
     <div class="card p-4 mb-4" style="border-color:var(--gold)">
       <h2 class="h5">You haven't signed up to serve yet</h2>
@@ -39,16 +39,30 @@
     <% }) %>
   </div>
 
+  <div class="card p-4 mb-4" id="memorials">
+    <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h5 mb-0">Names I've submitted to be remembered</h2><a class="btn btn-sm btn-outline-secondary" href="/remember">Add a name</a></div>
+    <% if (!memorials.length) { %><p class="muted small mb-0">None yet. You can submit names of departed Jesus Youth members to be remembered at Mass.</p><% } %>
+    <% memorials.forEach(m => { %>
+      <div class="slot-row d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div><div class="fw-semibold"><%= m.name %></div><div class="small muted">Died <%= fmtDate(m.date_of_death) %></div></div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="small"><%= m.event_title ? 'Remembered at ' + m.event_title + ' · ' + fmtShort(m.event_date) : 'The team will choose the Mass' %></span>
+          <form method="post" action="/me/memorials/<%= m.id %>/delete" data-confirm="Withdraw <%= m.name %>?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-link text-secondary p-0">Withdraw</button></form>
+        </div>
+      </div>
+    <% }) %>
+  </div>
+
   <div class="row g-4">
     <div class="col-md-7">
       <div class="card p-4 h-100">
         <h2 class="h5">How I've signed up</h2>
         <dl class="dl mb-0">
           <dt>Servers &amp; other ministries</dt>
-          <dd><% if (inCommon) { %><%= interests.join(', ') %><% } else { %><span class="muted">Not signed up</span><% } %>
+          <dd><% if (inCommon) { %><%= mine.general.join(', ') %><% } else { %><span class="muted">Not signed up</span><% } %>
             <div class="small mt-1"><a href="/signup"><%= inCommon ? 'Change' : 'Sign up' %></a><% if (inCommon) { %> · <form method="post" action="/me/leave" class="d-inline" data-confirm="Leave the volunteer pool?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="pool" value="general"><button class="btn btn-link btn-sm p-0 align-baseline text-secondary">Leave</button></form><% } %></div></dd>
           <dt>Lector</dt>
-          <dd><%= inLector ? 'Yes' : '' %><% if (!inLector) { %><span class="muted">Not signed up</span><% } %>
+          <dd><%= mine.lector.join(', ') %><% if (!inLector) { %><span class="muted">Not signed up</span><% } %>
             <div class="small mt-1"><a href="/lectors"><%= inLector ? 'Change' : 'Sign up' %></a><% if (inLector) { %> · <form method="post" action="/me/leave" class="d-inline" data-confirm="Leave the lector pool?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="pool" value="lector"><button class="btn btn-link btn-sm p-0 align-baseline text-secondary">Leave</button></form><% } %></div></dd>
           <dt>Available for</dt>
           <dd class="mb-0"><% if (!availEvents.length) { %><span class="muted">—</span><% } %><% availEvents.forEach(e => { %><div><%= fmtShort(e.event_date) %> · <%= e.title %></div><% }) %></dd>

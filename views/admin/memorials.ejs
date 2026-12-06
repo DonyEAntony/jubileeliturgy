@@ -1,0 +1,58 @@
+<%- include('../partials/head') %>
+<main class="container mt-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+      <h1 class="h2 mb-0">In memoriam</h1>
+      <div class="small muted"><%= counts.total %> names · <%= counts.unassigned || 0 %> not yet assigned to a Mass</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/admin/memorials.csv">Download CSV</a>
+      <a class="btn btn-sm btn-navy" href="/admin/memorials/print">Print all, by Mass</a>
+    </div>
+  </div>
+
+  <form class="card p-3 mb-3 row g-2 mx-0 align-items-end" method="get">
+    <div class="col-md-5"><label class="form-label small mb-1" for="mq">Search</label><input class="form-control form-control-sm" id="mq" name="q" value="<%= filters.q %>" placeholder="Name, community, submitted by"></div>
+    <div class="col-md-4"><label class="form-label small mb-1" for="me">Mass</label>
+      <select class="form-select form-select-sm" id="me" name="event">
+        <option value="">All</option>
+        <option value="none" <%= filters.event === 'none' ? 'selected' : '' %>>Not yet assigned</option>
+        <% events.forEach(e => { %><option value="<%= e.id %>" <%= filters.event === String(e.id) ? 'selected' : '' %>><%= fmtShort(e.event_date) %> · <%= e.title %></option><% }) %>
+      </select></div>
+    <div class="col-md-3 d-flex gap-1"><button class="btn btn-sm btn-navy flex-fill">Filter</button><a class="btn btn-sm btn-outline-secondary" href="/admin/memorials">Clear</a></div>
+  </form>
+
+  <% if (!rows.length) { %><div class="card p-4 text-center muted">No names <%= filters.event || filters.q ? 'match' : 'yet. Share /remember with the Jesus Youth communities' %>.</div><% } %>
+  <% rows.forEach(m => { %>
+    <div class="card p-3 p-md-4 mb-3" id="m-<%= m.id %>">
+      <div class="row g-3">
+        <div class="col-lg-8">
+          <h2 class="h5 mb-1"><%= m.name %></h2>
+          <div class="small muted mb-2">Died <%= fmtDate(m.date_of_death) %><%= m.community ? ' · ' + m.community : '' %></div>
+          <div class="small"><strong>Involvement in Jesus Youth:</strong> <%= m.involvement %></div>
+          <div class="small mt-2"><%- textBlock(m.biography) %></div>
+          <div class="small muted">Submitted by <%= m.submitter_name || 'unknown' %><%= m.relationship ? ' (' + m.relationship + ')' : '' %><% if (m.submitter_email) { %> · <a href="mailto:<%= m.submitter_email %>"><%= m.submitter_email %></a><% } %></div>
+        </div>
+        <div class="col-lg-4">
+          <form method="post" action="/admin/memorials/<%= m.id %>/assign" class="bg-light rounded p-2">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="back" value="/admin/memorials<%= filters.event || filters.q ? '?event=' + encodeURIComponent(filters.event) + '&q=' + encodeURIComponent(filters.q) : '' %>#m-<%= m.id %>">
+            <label class="form-label small mb-1" for="ev-<%= m.id %>">Remember at</label>
+            <select class="form-select form-select-sm mb-2 <%= m.event_id ? '' : 'border-warning' %>" id="ev-<%= m.id %>" name="event_id">
+              <option value="">Not yet assigned</option>
+              <% events.forEach(e => { %><option value="<%= e.id %>" <%= m.event_id === e.id ? 'selected' : '' %>><%= fmtShort(e.event_date) %> · <%= e.title %></option><% }) %>
+            </select>
+            <input class="form-control form-control-sm mb-2" name="admin_note" value="<%= m.admin_note || '' %>" placeholder="Note for the team (optional)" aria-label="Coordinator note">
+            <button class="btn btn-sm btn-navy w-100">Save</button>
+          </form>
+          <% if (user.role === 'admin') { %>
+          <form method="post" action="/admin/memorials/<%= m.id %>/delete" class="text-end mt-2" data-confirm="Remove <%= m.name %> from the list?">
+            <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-link text-danger p-0">Remove</button>
+          </form>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  <% }) %>
+</main>
+<%- include('../partials/foot') %>

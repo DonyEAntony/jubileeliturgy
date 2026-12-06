@@ -4,20 +4,26 @@
 
 const LOCATION = 'Ridgecrest Conference Center, NC (room TBD)';
 
+// Each role (slot) belongs to a sign-up option ("signup_as"). Volunteers choose sign-up options;
+// coordinators assign them to any role in that option. pool: 'general' (common form), 'lector'
+// (lector form) or 'external' (handled by another team: not offered on sign-up, not assigned here).
+const R = 'Roman Rite', Q = 'Holy Qurbana';
+const ALTAR_R = `Altar server – ${R}`, ALTAR_Q = `Altar server – ${Q}`;
 const romanMinistries = (bishop) => [
-  { role: 'Lector', description: 'Proclaims the First Reading (and Second Reading when prescribed).', needed: 2 },
+  { role: 'Master of Ceremonies', signup_as: `Master of Ceremonies – ${R}`, description: 'Coordinates ministers and the sanctuary. Experienced MCs only.', needed: 1 },
+  { role: 'Lector', signup_as: `Lector – ${R}`, pool: 'lector', description: 'Proclaims the First Reading (and Second Reading when prescribed) and the Universal Prayer.', needed: 2 },
   { role: 'Psalmist / Cantor', description: 'Leads the Responsorial Psalm and sung responses.', needed: 1 },
-  { role: 'Altar server', description: 'Cross, candles, book. Experience serving at Mass required.', needed: 4 },
-  { role: 'Thurifer', description: 'Only if incense is used. Experienced servers only.', needed: 1 },
+  { role: 'Altar server', signup_as: ALTAR_R, description: 'Cross, candles, book.', needed: 4 },
+  { role: 'Thurifer', signup_as: ALTAR_R, description: 'Only if incense is used. Experienced servers only.', needed: 1 },
   ...(bishop ? [
-    { role: 'Mitre bearer', description: 'Bishop-presided Mass. Experienced servers only.', needed: 1 },
-    { role: 'Crosier bearer', description: 'Bishop-presided Mass. Experienced servers only.', needed: 1 },
+    { role: 'Mitre bearer', signup_as: ALTAR_R, description: 'Bishop-presided Mass. Experienced servers only.', needed: 1 },
+    { role: 'Crosier bearer', signup_as: ALTAR_R, description: 'Bishop-presided Mass. Experienced servers only.', needed: 1 },
   ] : []),
   { role: 'Sacristan', description: 'Prepares vessels, linens, books and vestments; cleans up after Mass.', needed: 2 },
   { role: 'Extraordinary Minister of Holy Communion', description: 'Only as needed and authorized; must be commissioned in your parish.', needed: 6 },
   { role: 'Gift bearer', description: 'Brings up the bread and wine at the Preparation of the Gifts.', needed: 2 },
-  { role: 'Usher / hospitality', description: 'Seating, Communion flow, collection of worship aids.', needed: 6 },
-  { role: 'Choir / musician', description: 'Singers and instrumentalists; rehearsal attendance required.', needed: 8 },
+  { role: 'Usher / hospitality', pool: 'external', handled_by: 'General volunteers pool', needed: 6 },
+  { role: 'Choir / musician', pool: 'external', handled_by: 'Music ministry', needed: 8 },
   { role: 'Creativity & decor', description: 'Altar surroundings, flowers and space set-up within liturgical norms.', needed: 3 },
   { role: 'Sound / AV', description: 'Microphones, sound check and livestream support.', needed: 1 },
 ];
@@ -28,16 +34,29 @@ const adoration = [
 ];
 
 const qurbana = [
-  { role: 'Reader', description: 'Proclaims the readings. Familiarity with the Syro-Malabar order preferred.', needed: 2 },
-  { role: 'Altar server (madbaha)', description: 'Experience serving the Holy Qurbana required.', needed: 4 },
+  { role: 'Master of Ceremonies (Qurbana)', signup_as: `Master of Ceremonies – ${Q}`, description: 'Coordinates ministers and the sanctuary for the Holy Qurbana.', needed: 1 },
+  { role: 'Lector (Qurbana)', signup_as: `Lector – ${Q}`, pool: 'lector', description: 'Proclaims the readings. Familiarity with the Syro-Malabar order preferred.', needed: 2 },
+  { role: 'Altar server (Qurbana)', signup_as: ALTAR_Q, description: 'Experience serving the Holy Qurbana required.', needed: 4 },
+  { role: 'Thurifer (Qurbana)', signup_as: ALTAR_Q, description: 'Experienced Qurbana servers only.', needed: 1 },
   { role: 'Sacristan', description: 'Prepares the sanctuary, vessels and vestments with the Syro-Malabar clergy.', needed: 2 },
-  { role: 'Choir / musician', description: 'Qurbana choir; Malayalam and/or English.', needed: 8 },
-  { role: 'Usher / hospitality', description: 'Seating and Communion flow.', needed: 6 },
+  { role: 'Choir / musician', pool: 'external', handled_by: 'Music ministry', needed: 8 },
+  { role: 'Usher / hospitality', pool: 'external', handled_by: 'General volunteers pool', needed: 6 },
   { role: 'Creativity & decor', description: 'Sanctuary decor appropriate to the rite.', needed: 3 },
   { role: 'Sound / AV', description: 'Microphones, sound check and livestream support.', needed: 1 },
 ];
 
+// Descriptions shown on the sign-up forms for options that cover several roles.
+const groupDescriptions = {
+  [ALTAR_R]: 'Serves at the Roman Rite Masses as altar server, thurifer, mitre or crosier bearer. Experience serving at Mass required.',
+  [ALTAR_Q]: 'Serves at the Syro-Malabar Holy Qurbana, including as thurifer. Experience serving the Qurbana required.',
+  [`Master of Ceremonies – ${R}`]: 'Coordinates ministers and the sanctuary at the Roman Rite Masses. Experienced MCs only.',
+  [`Master of Ceremonies – ${Q}`]: 'Coordinates ministers and the sanctuary at the Holy Qurbana. Experienced MCs only.',
+  [`Lector – ${R}`]: 'Proclaims the readings and the Universal Prayer at the Roman Rite Masses.',
+  [`Lector – ${Q}`]: 'Proclaims the readings at the Syro-Malabar Holy Qurbana.',
+};
+
 module.exports = {
+  groupDescriptions,
   settings: {
     site_title: 'UPSTREAM Liturgy',
     site_tagline: 'Jesus Youth USA 25th Jubilee Conference · December 29, 2026 – January 2, 2027 · Ridgecrest Conference Center, NC',

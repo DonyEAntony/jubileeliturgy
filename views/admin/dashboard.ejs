@@ -31,9 +31,11 @@
           <table class="table table-sm table-roster mb-0">
             <thead class="small muted"><tr><th>Role</th><th class="text-end">Need</th><th class="text-end">Conf.</th><th class="text-end" title="Assigned, awaiting reply">Asgd.</th><th class="text-end">Open</th><th style="width:28%"></th></tr></thead>
             <tbody>
-            <% ev.slots.forEach(s => { %>
+            <% ev.slots.forEach(s => { if (s.external) { %>
+              <tr class="muted"><td><%= s.role %></td><td colspan="5" class="small">Handled by the <%= s.handled_by %></td></tr>
+            <% return; } %>
               <tr>
-                <td><a href="/admin/events/<%= ev.id %>#slot-<%= s.id %>" class="text-reset"><%= s.role %></a><% if (s.pool === 'lector') { %> <span class="badge text-bg-light">lector</span><% } %></td>
+                <td><a href="/admin/events/<%= ev.id %>#slot-<%= s.id %>" class="text-reset"><%= s.role %></a><% if (s.pool === 'lector') { %> <span class="badge text-bg-light">lector</span><% } %><% if (s.signup_as && s.signup_as !== s.role) { %> <span class="small muted" title="Sign-up option">· <%= s.signup_as.replace(/^Altar server – /, 'server, ') %></span><% } %></td>
                 <td class="text-end"><%= s.needed %></td>
                 <td class="text-end" style="color:var(--ok)"><%= s.confirmed || '' %></td>
                 <td class="text-end" style="color:var(--wait)"><%= s.pending || '' %></td>
@@ -70,11 +72,11 @@
         <div class="small muted mb-1"><%= pool.accounts %> volunteer accounts · <%= pool.total %> signed up to serve</div>
         <% if (pool.unassigned) { %><a class="small" href="/admin/volunteers?unassigned=1">See who still needs an assignment →</a><% } %>
         <table class="table table-sm small mt-3 mb-0">
-          <thead class="muted"><tr><th>Ministry</th><th class="text-end" title="Volunteers who asked for this ministry">Pool</th><th class="text-end" title="Places across all celebrations">Places</th></tr></thead>
+          <thead class="muted"><tr><th>Sign-up option</th><th class="text-end" title="Volunteers who signed up for this option">Pool</th><th class="text-end" title="Places across all celebrations">Places</th></tr></thead>
           <tbody>
           <% ministries.forEach(m => { %>
             <tr>
-              <td><a class="text-reset" href="/admin/volunteers?<%= m.pool === 'lector' ? 'kind=lector' : 'ministry=' + encodeURIComponent(m.role) %>"><%= m.role %></a></td>
+              <td><a class="text-reset" href="/admin/volunteers?ministry=<%= encodeURIComponent(m.role) %>"><%= m.role %></a><% if (m.pool === 'lector') { %> <span class="badge text-bg-light">lector form</span><% } %></td>
               <td class="text-end <%= m.volunteers === 0 ? 'text-danger fw-semibold' : '' %>"><%= m.volunteers %></td>
               <td class="text-end muted"><%= m.needed %></td>
             </tr>
@@ -82,6 +84,12 @@
           </tbody>
         </table>
         <p class="small muted mt-2 mb-0">One person can serve at several celebrations, so the pool can be smaller than the number of places.</p>
+        <% if (teams.length) { %><p class="small mt-2 mb-0"><strong>Handled by other teams:</strong> <% teams.forEach((t, i) => { %><%= i ? '; ' : '' %><%= t.roles.split(',').join(', ') %> (<%= t.team %>)<% }) %></p><% } %>
+      </div>
+
+      <div class="card p-3 p-md-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center"><h2 class="h5 mb-0">In memoriam</h2><a class="small" href="/admin/memorials">Open →</a></div>
+        <p class="mb-0 mt-2"><strong><%= memorials.total %></strong> names submitted<% if (memorials.unassigned) { %> · <a href="/admin/memorials?event=none" style="color:var(--wait)" class="fw-semibold"><%= memorials.unassigned %> to assign to a Mass</a><% } %></p>
       </div>
 
       <div class="card p-3 p-md-4">
@@ -90,7 +98,7 @@
         <% recent.forEach(r => { %>
           <div class="slot-row small d-flex justify-content-between">
             <div><strong><%= r.name %></strong><div class="muted"><%= r.community %></div></div>
-            <span class="badge text-bg-light align-self-start"><%= [r.lector ? 'Lector' : '', r.interests.length ? 'Common' : ''].filter(Boolean).join(' + ') || 'Registered' %></span>
+            <span class="badge text-bg-light align-self-start"><%= [r.m.lector.length ? 'Lector' : '', r.m.general.length ? 'Common' : ''].filter(Boolean).join(' + ') || 'Registered' %></span>
           </div>
         <% }) %>
       </div>

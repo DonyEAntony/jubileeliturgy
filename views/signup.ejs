@@ -7,9 +7,9 @@
 
   <h1 class="mb-1"><%= title %></h1>
   <% if (kind === 'lector') { %>
-    <p class="muted mb-4">Proclaim the Word at UPSTREAM. Tell us which celebrations you can be at. The liturgy team assigns the readings and will confirm with you.</p>
+    <p class="muted mb-4">Proclaim the Word at UPSTREAM. Choose the Roman Rite Masses, the Holy Qurbana or both, and tell us which celebrations you can be at. The liturgy team assigns the readings and will confirm with you.</p>
   <% } else { %>
-    <p class="muted mb-4">Altar servers, sacristans, music, hospitality, decor and more. Choose the ministries you'd like and the celebrations you can be at. The liturgy team makes all assignments and will confirm with you. <a href="/lectors">Want to be a lector?</a></p>
+    <p class="muted mb-4">Altar servers, masters of ceremonies, sacristans, decor and more. Choose the ministries you'd like and the celebrations you can be at. The liturgy team makes all assignments and will confirm with you. <a href="/lectors">Want to be a lector?</a></p>
   <% } %>
 
   <% if (alreadyIn && !errors.length) { %>
@@ -23,24 +23,29 @@
     <input type="hidden" name="_csrf" value="<%= csrf %>">
 
     <% let step = 1; %>
-    <% if (kind === 'general') { %>
-    <div class="section-title mb-2"><%= step++ %> · Ministries you'd like to serve in</div>
+    <div class="section-title mb-2"><%= step++ %> · <%= kind === 'lector' ? 'Where you would like to proclaim' : "Ministries you'd like to serve in" %></div>
     <div class="card p-3 p-md-4 mb-3">
-      <div class="row g-2">
-        <% ministries.forEach((m, i) => { %>
-          <div class="col-sm-6 col-lg-4">
-            <div class="choose-slot">
-              <div class="form-check mb-0">
-                <input class="form-check-input" type="checkbox" name="interests" value="<%= m.role %>" id="m-<%= i %>" <%= interests.includes(m.role) ? 'checked' : '' %>>
-                <label class="form-check-label" for="m-<%= i %>"><%= m.role %></label>
+      <% const groups = []; options.forEach(o => { let g = groups.find(x => x.label === o.riteLabel); if (!g) groups.push(g = { label: o.riteLabel, items: [] }); g.items.push(o); }); const order = ['Roman Rite', 'Holy Qurbana (Syro-Malabar)']; groups.sort((a, b) => (order.indexOf(a.label) + 1 || 99) - (order.indexOf(b.label) + 1 || 99)); %>
+      <% groups.forEach((g, gi) => { %>
+        <% if (groups.length > 1) { %><div class="small fw-semibold muted text-uppercase <%= gi ? 'mt-3' : '' %> mb-2" style="letter-spacing:.06em"><%= g.label %></div><% } %>
+        <div class="row g-2">
+          <% g.items.forEach(o => { const i = options.indexOf(o); %>
+            <div class="col-sm-6 col-lg-4">
+              <div class="choose-slot">
+                <div class="form-check mb-0">
+                  <input class="form-check-input" type="checkbox" name="interests" value="<%= o.name %>" id="m-<%= i %>" <%= interests.includes(o.name) ? 'checked' : '' %>>
+                  <label class="form-check-label" for="m-<%= i %>"><%= o.name %></label>
+                </div>
+                <% if (o.description) { %><div class="small muted ms-4"><%= o.description %></div><% } %>
               </div>
-              <% if (m.description) { %><div class="small muted ms-4"><%= m.description %></div><% } %>
             </div>
-          </div>
-        <% }) %>
-      </div>
+          <% }) %>
+        </div>
+      <% }) %>
+      <% if (externalTeams.length) { %>
+        <p class="small muted mt-3 mb-0"><% externalTeams.forEach((t, i) => { %><%= i ? ' ' : '' %><strong><%= t.roles.split(',').join(' and ') %></strong> are arranged by the <%= t.team %>.<% }) %> Please contact them directly to help there.</p>
+      <% } %>
     </div>
-    <% } %>
 
     <div class="section-title mt-4 mb-2"><%= step++ %> · Celebrations you can be at</div>
     <div class="card p-3 p-md-4 mb-3">

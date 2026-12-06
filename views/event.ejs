@@ -44,12 +44,13 @@
                 <% if (s.description) { %><div class="small muted"><%= s.description %></div><% } %>
               </div>
               <div class="text-end small text-nowrap">
-                <% if (s.open > 0) { %><strong><%= s.open %></strong> still needed
+                <% if (s.external) { %><span class="muted">Handled by the<br><%= s.handled_by %></span>
+                <% } else if (s.open > 0) { %><strong><%= s.open %></strong> still needed
                 <% } else { %><span class="text-success fw-semibold">Filled</span><% } %>
-                <div class="muted"><%= s.taken %> / <%= s.needed %></div>
+                <% if (!s.external) { %><div class="muted"><%= s.taken %> / <%= s.needed %></div><% } %>
               </div>
             </div>
-            <div class="mt-2"><%- include('partials/fill', { needed: s.needed, confirmed: s.confirmed, pending: s.pending }) %></div>
+            <% if (!s.external) { %><div class="mt-2"><%- include('partials/fill', { needed: s.needed, confirmed: s.confirmed, pending: s.pending }) %></div><% } %>
           </div>
         <% }) %>
       </div>

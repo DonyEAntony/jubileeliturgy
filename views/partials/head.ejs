@@ -20,6 +20,7 @@
       <a class="nav-link <%= path === '/' ? 'active' : '' %>" href="/">Celebrations</a>
       <a class="nav-link <%= path === '/resources' ? 'active' : '' %>" href="/resources">Resources</a>
       <a class="nav-link <%= path === '/lectors' ? 'active' : '' %>" href="/lectors">Lectors</a>
+      <a class="nav-link <%= path === '/remember' ? 'active' : '' %>" href="/remember">In memoriam</a>
       <% if (user) { %>
         <a class="nav-link <%= path.startsWith('/admin') ? 'active' : '' %>" href="/admin">Dashboard</a>
         <form method="post" action="/logout" class="d-inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="nav-link btn btn-link">Log out</button></form>
@@ -37,6 +38,7 @@
     <div class="container d-flex flex-wrap gap-1 py-1 small">
       <a class="nav-link <%= path === '/admin' || path === '/admin/' ? 'active' : '' %>" href="/admin">Overview</a>
       <a class="nav-link <%= path.startsWith('/admin/volunteers') ? 'active' : '' %>" href="/admin/volunteers">Volunteers</a>
+      <a class="nav-link <%= path.startsWith('/admin/memorials') ? 'active' : '' %>" href="/admin/memorials">In memoriam</a>
       <a class="nav-link" href="/admin/export.csv">Assignments CSV</a>
       <a class="nav-link" href="/admin/volunteers.csv">Pool CSV</a>
       <% if (user.role === 'admin') { %>

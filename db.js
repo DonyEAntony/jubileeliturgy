@@ -125,6 +125,30 @@ if (!hasColumn('volunteers', 'lector')) {
 if (!hasColumn('volunteers', 'password_hash')) db.exec('ALTER TABLE volunteers ADD COLUMN password_hash TEXT');
 if (!hasColumn('volunteers', 'last_login')) db.exec('ALTER TABLE volunteers ADD COLUMN last_login TEXT');
 db.exec('CREATE INDEX IF NOT EXISTS idx_volunteers_email ON volunteers(email)');
+// Sign-up options: several roles can share one option (e.g. Thurifer + Mitre bearer -> "Altar server – Roman Rite").
+if (!hasColumn('slots', 'signup_as')) db.exec('ALTER TABLE slots ADD COLUMN signup_as TEXT');
+if (!hasColumn('slots', 'handled_by')) db.exec('ALTER TABLE slots ADD COLUMN handled_by TEXT');
+const hadEvents = db.prepare('SELECT COUNT(*) AS n FROM events').get().n > 0;
+
+// Departed Jesus Youth members to be remembered at Mass. A coordinator assigns each name to a celebration.
+db.exec(`
+CREATE TABLE IF NOT EXISTS memorials (
+  id INTEGER PRIMARY KEY,
+  volunteer_id INTEGER REFERENCES volunteers(id) ON DELETE SET NULL,  -- who submitted it
+  name TEXT NOT NULL,
+  date_of_death TEXT NOT NULL,          -- YYYY-MM-DD
+  community TEXT,
+  involvement TEXT NOT NULL,
+  biography TEXT NOT NULL,
+  relationship TEXT,
+  submitter_name TEXT,
+  submitter_email TEXT,
+  event_id INTEGER REFERENCES events(id) ON DELETE SET NULL,
+  admin_note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_memorials_event ON memorials(event_id);
+`);
 
 // ---- Seed on first run ----
 const eventCount = db.prepare('SELECT COUNT(*) AS n FROM events').get().n;
@@ -132,16 +156,68 @@ if (eventCount === 0) {
   const insEvent = db.prepare(`INSERT INTO events
     (slug,title,subtitle,event_date,start_time,location,rite,liturgical_day,color,celebrant,homilist,readings,adoration,notes,plan_url,sort)
     VALUES (@slug,@title,@subtitle,@event_date,@start_time,@location,@rite,@liturgical_day,@color,@celebrant,@homilist,@readings,@adoration,@notes,@plan_url,@sort)`);
-  const insSlot = db.prepare(`INSERT INTO slots (event_id,role,description,needed,open_signup,sort,pool)
-    VALUES (?,?,?,?,?,?,?)`);
+  const insSlot = db.prepare(`INSERT INTO slots (event_id,role,description,needed,open_signup,sort,pool,signup_as,handled_by)
+    VALUES (?,?,?,?,?,?,?,?,?)`);
   db.transaction(() => {
     seed.events.forEach((e, i) => {
       const { slots, ...ev } = e;
       const info = insEvent.run({ subtitle: null, adoration: null, notes: null, plan_url: null, ...ev, sort: i });
-      slots.forEach((s, j) => insSlot.run(info.lastInsertRowid, s.role, s.description || null, s.needed, s.open === false ? 0 : 1, j, LECTOR_ROLE.test(s.role) ? 'lector' : 'general'));
+      slots.forEach((s, j) => insSlot.run(info.lastInsertRowid, s.role, s.description || null, s.needed, 1, j,
+        s.pool || 'general', s.pool === 'external' ? null : (s.signup_as || s.role), s.handled_by || null));
     });
   })();
 }
+
+// ---- Data migration v2: rite-specific sign-up options, MC roles, ushers/choir handled by other teams ----
+const getSetting = k => (db.prepare('SELECT value FROM settings WHERE key = ?').get(k) || {}).value;
+const setSetting = (k, v) => db.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, String(v));
+if (!hadEvents) setSetting('schema_version', 2); // fresh database: seeded in the new shape already
+if (Number(getSetting('schema_version') || 1) < 2) {
+  db.transaction(() => {
+    const R = 'Roman Rite', Q = 'Holy Qurbana';
+    const events = db.prepare('SELECT id, rite FROM events').all();
+    const upd = db.prepare('UPDATE slots SET role = ?, pool = ?, signup_as = ?, handled_by = ? WHERE id = ?');
+    const ins = db.prepare('INSERT INTO slots (event_id, role, description, needed, open_signup, sort, pool, signup_as) VALUES (?,?,?,?,1,?,?,?)');
+    for (const ev of events) {
+      const q = ev.rite === 'Syro-Malabar';
+      const slots = db.prepare('SELECT * FROM slots WHERE event_id = ? ORDER BY sort, id').all(ev.id);
+      const minSort = slots.length ? Math.min(...slots.map(s => s.sort)) : 0;
+      for (const sl of slots) {
+        const r = sl.role.toLowerCase();
+        let role = sl.role, pool = sl.pool || 'general', as = sl.signup_as || sl.role, by = null;
+        if (/usher|hospitality/.test(r)) { pool = 'external'; as = null; by = 'General volunteers pool'; }
+        else if (/choir|musician/.test(r)) { pool = 'external'; as = null; by = 'Music ministry'; }
+        else if (/lector|reader/.test(r)) { pool = 'lector'; as = `Lector – ${q ? Q : R}`; if (q) role = 'Lector (Qurbana)'; }
+        else if (/altar server|madbaha|thurifer|mitre|crosier/.test(r)) { pool = 'general'; as = `Altar server – ${q ? Q : R}`; if (q && /altar server|madbaha/.test(r)) role = 'Altar server (Qurbana)'; if (q && /thurifer/.test(r)) role = 'Thurifer (Qurbana)'; }
+        else if (/master of ceremonies|^mc$/.test(r)) { pool = 'general'; as = `Master of Ceremonies – ${q ? Q : R}`; }
+        upd.run(role, pool, as, by, sl.id);
+      }
+      const has = re => slots.some(sl => re.test(sl.role.toLowerCase()));
+      if (!has(/master of ceremonies|^mc$/))
+        ins.run(ev.id, q ? 'Master of Ceremonies (Qurbana)' : 'Master of Ceremonies', 'Coordinates ministers and the sanctuary. Experienced MCs only.', 1, minSort - 1, 'general', `Master of Ceremonies – ${q ? Q : R}`);
+      if (q && !has(/thurifer/))
+        ins.run(ev.id, 'Thurifer (Qurbana)', 'Experienced Qurbana servers only.', 1,
+          (slots.find(sl => /altar server|madbaha/i.test(sl.role)) || { sort: Math.max(...slots.map(x => x.sort), 0) }).sort, 'general', `Altar server – ${Q}`);
+    }
+    // Volunteers: map old ministry names to the new sign-up options.
+    const map = {
+      'altar server': `Altar server – ${R}`, 'thurifer': `Altar server – ${R}`, 'mitre bearer': `Altar server – ${R}`, 'crosier bearer': `Altar server – ${R}`,
+      'altar server (madbaha)': `Altar server – ${Q}`, 'altar server (qurbana)': `Altar server – ${Q}`,
+    };
+    const drop = new Set(['usher / hospitality', 'choir / musician']);
+    for (const v of db.prepare('SELECT id, lector, interests FROM volunteers').all()) {
+      let list = []; try { list = JSON.parse(v.interests || '[]'); } catch (_) {}
+      const out = new Set();
+      for (const i of list) { const k = String(i).toLowerCase(); if (drop.has(k) || k === 'lector') continue; out.add(map[k] || i); }
+      // Lectors from before the split could read at either rite; coordinators can narrow this down.
+      if (v.lector) { out.add(`Lector – ${R}`); out.add(`Lector – ${Q}`); }
+      db.prepare('UPDATE volunteers SET interests = ? WHERE id = ?').run(JSON.stringify([...out]), v.id);
+    }
+    setSetting('schema_version', 2);
+  })();
+  console.log('Migrated data to schema v2 (rite-specific sign-up options).');
+}
+db.exec("UPDATE slots SET signup_as = role WHERE signup_as IS NULL AND pool != 'external'");
 
 const setDefault = db.prepare('INSERT OR IGNORE INTO settings (key,value) VALUES (?,?)');
 for (const [k, v] of Object.entries(seed.settings)) setDefault.run(k, v);

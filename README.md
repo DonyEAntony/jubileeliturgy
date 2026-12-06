@@ -12,10 +12,13 @@ Stack: Node.js 22.13+ (uses the built-in `node:sqlite`, so there are no native a
 - `/resources`: an editable "what to expect" page
 
 **Volunteers (account required; anyone can register at `/register`)**
-- `/signup`: **common sign-up** for altar servers and every other ministry. Volunteers choose ministries and the celebrations they can be at. Nobody picks a specific Mass role.
-- `/lectors`: **lector sign-up**. Lectors give the celebrations they can be at. One account can be in both pools.
-- `/me`, **My assignments**: the assignments coordinators made, with **I'll be there** and **Can't make it** buttons, a summary of what they signed up for, an option to leave a pool, and a password change
+- `/signup`: **common sign-up**, grouped as Roman Rite, Holy Qurbana and all celebrations. One **"Altar server"** option per rite covers that rite's altar server, thurifer, mitre and crosier bearer roles. **Master of Ceremonies** is offered per rite. Ushers (General volunteers pool) and choir (Music ministry) are handled by other teams, so they aren't offered here.
+- `/lectors`: **lector sign-up**: **Lector – Roman Rite** and/or **Lector – Holy Qurbana**
+- `/remember`, **In memoriam**: submit a departed Jesus Youth member to be remembered at Mass (name, date of death, community, involvement in Jesus Youth, short biography, with family permission). Coordinators choose the Mass.
+- `/me`, **My assignments**: the assignments coordinators made, with **I'll be there** and **Can't make it** buttons, sign-up summary, names submitted for remembrance (and the Mass each was assigned to), leave a pool, change password
 - The site sends no email, so if a volunteer forgets their password an admin sets a temporary one under **Volunteers → Reset password**
+
+**How roles map to sign-ups:** each role at a celebration is filled from a **sign-up option**, for example the Thurifer role from "Altar server – Roman Rite". Roles that share an option share the same pool of volunteers. A role can instead be marked **handled by another team** (e.g. "Music ministry"): it then shows publicly as such, doesn't count toward places to fill, and isn't assigned here. Change any of this under **Edit role**.
 
 **Coordinators (same `/login` page; coordinator accounts are added by an admin)**
 - Dashboard: totals, a roster for each celebration, the **volunteer pool** (lectors, common, unassigned) and interest per ministry against places needed
@@ -23,6 +26,7 @@ Stack: Node.js 22.13+ (uses the built-in `node:sqlite`, so there are no native a
 - Statuses: **Assigned** (awaiting the volunteer's reply), **Confirmed**, **Declined**
 - Run sheet: a printable roster of everyone assigned, with phone numbers and a "present" column
 - Volunteer pool: filter by pool, ministry, availability or "not yet assigned"; download the **Pool CSV** or the **Assignments CSV**
+- **In memoriam**: every submitted name, with search and "not yet assigned" filters. Assign each to a Mass, print the list per Mass (with or without biographies) for the celebrant, or download a CSV. Assigned names also appear on that Mass's run sheet.
 - Drafts: a new celebration starts hidden until you tick "Published"
 
 **Admins only**

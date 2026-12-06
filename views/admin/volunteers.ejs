@@ -10,7 +10,7 @@
     <div class="col-md-2"><label class="form-label small mb-1" for="fk">Pool</label>
       <select class="form-select form-select-sm" id="fk" name="kind"><option value="">All accounts</option><option value="lector" <%= filters.kind === 'lector' ? 'selected' : '' %>>Lectors</option><option value="general" <%= filters.kind === 'general' ? 'selected' : '' %>>Common</option><option value="none" <%= filters.kind === 'none' ? 'selected' : '' %>>Registered, not signed up</option></select></div>
     <div class="col-md-3"><label class="form-label small mb-1" for="fm">Ministry</label>
-      <select class="form-select form-select-sm" id="fm" name="ministry"><option value="">Any</option><% ministries.forEach(m => { %><option <%= filters.ministry === m ? 'selected' : '' %>><%= m %></option><% }) %></select></div>
+      <select class="form-select form-select-sm" id="fm" name="ministry"><option value="">Any option</option><% ministries.forEach(m => { %><option <%= filters.ministry === m ? 'selected' : '' %>><%= m %></option><% }) %></select></div>
     <div class="col-md-2"><label class="form-label small mb-1" for="fe">Available for</label>
       <select class="form-select form-select-sm" id="fe" name="event"><option value="">Any celebration</option><% events.forEach(e => { %><option value="<%= e.id %>" <%= filters.eventId === e.id ? 'selected' : '' %>><%= fmtShort(e.event_date) %> · <%= e.title %></option><% }) %></select></div>
     <div class="col-md-2">
@@ -28,12 +28,12 @@
         <% vols.forEach(v => { %>
           <tr>
             <td>
-              <strong><%= v.name %></strong> <% if (v.lector) { %><span class="badge text-bg-light">Lector</span><% } %><% if (v.interests.length) { %> <span class="badge text-bg-light">Common</span><% } %><% if (!v.lector && !v.interests.length) { %><span class="badge text-bg-warning">Not signed up yet</span><% } %><% if (!v.password_hash) { %> <span class="badge text-bg-light" title="Signed up before accounts existed">no login</span><% } %><% if (v.willing_to_lead) { %> <span class="badge text-bg-light">will lead</span><% } %>
+              <strong><%= v.name %></strong> <% if (v.m.lector.length) { %><span class="badge text-bg-light">Lector</span><% } %><% if (v.m.general.length) { %> <span class="badge text-bg-light">Common</span><% } %><% if (!v.m.lector.length && !v.m.general.length) { %><span class="badge text-bg-warning">Not signed up yet</span><% } %><% if (!v.password_hash) { %> <span class="badge text-bg-light" title="Signed up before accounts existed">no login</span><% } %><% if (v.willing_to_lead) { %> <span class="badge text-bg-light">will lead</span><% } %>
               <div class="muted"><%= v.community %><%= v.state ? ', ' + v.state : '' %></div>
               <div class="muted"><%= v.rite || '' %><%= v.languages ? ' · ' + v.languages : '' %></div>
             </td>
             <td><a href="mailto:<%= v.email %>"><%= v.email %></a><div><%= v.phone %></div><div class="muted"><%= v.arrival || '' %><%= v.departure ? ' → ' + v.departure : '' %></div></td>
-            <td style="max-width:200px"><%= [v.lector ? 'Lector' : '', ...v.interests].filter(Boolean).join(', ') || '—' %></td>
+            <td style="max-width:200px"><%= [...v.m.lector, ...v.m.general].join(', ') || '—' %></td>
             <td class="text-nowrap"><% v.availEvents.forEach(e => { %><div><%= fmtShort(e.event_date) %></div><% }) %></td>
             <td style="max-width:240px"><% if (!v.n_active) { %><span style="color:var(--wait)" class="fw-semibold">Not yet</span><% } %><% (v.roles || '').split('; ').filter(Boolean).forEach(r => { %><div><%= r %></div><% }) %></td>
             <td style="max-width:260px"><%= v.experience %><% if (v.accessibility) { %><div class="text-danger">Access: <%= v.accessibility %></div><% } %><% if (v.notes) { %><div class="muted">Note: <%= v.notes %></div><% } %></td>

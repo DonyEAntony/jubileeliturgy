@@ -34,12 +34,16 @@
             <div class="d-flex justify-content-between align-items-start gap-2">
               <div>
                 <span class="fw-semibold"><%= s.role %></span>
-                <span class="small muted ms-1"><%= s.confirmed + s.pending %>/<%= s.needed %> assigned<%= s.pending ? ' · ' + s.pending + ' awaiting reply' : '' %></span>
-                <span class="badge text-bg-light ms-1"><%= s.pool === 'lector' ? 'lector pool' : 'common pool' %></span>
+                <% if (s.external) { %>
+                  <span class="badge text-bg-secondary ms-1">Handled by the <%= s.handled_by %></span>
+                <% } else { %>
+                  <span class="small muted ms-1"><%= s.confirmed + s.pending %>/<%= s.needed %> assigned<%= s.pending ? ' · ' + s.pending + ' awaiting reply' : '' %></span>
+                  <span class="badge text-bg-light ms-1" title="Volunteers sign up for this role as"><%= s.pool === 'lector' ? 'Lector form' : 'Common form' %>: <%= s.signup_as %></span>
+                <% } %>
               </div>
               <button class="btn btn-sm btn-link p-0" type="button" data-bs-toggle="collapse" data-bs-target="#edit-<%= s.id %>">Edit role</button>
             </div>
-            <div class="mt-2 mb-2" style="max-width:320px"><%- include('../partials/fill', { needed: s.needed, confirmed: s.confirmed, pending: s.pending }) %></div>
+            <% if (!s.external) { %><div class="mt-2 mb-2" style="max-width:320px"><%- include('../partials/fill', { needed: s.needed, confirmed: s.confirmed, pending: s.pending }) %></div><% } %>
 
             <div class="collapse" id="edit-<%= s.id %>">
               <form method="post" action="/admin/slots/<%= s.id %>" class="row g-2 align-items-end bg-light rounded p-2 mb-2">
@@ -47,8 +51,13 @@
                 <div class="col-md-4"><label class="form-label small">Role</label><input class="form-control form-control-sm" name="role" value="<%= s.role %>"></div>
                 <div class="col-md-2"><label class="form-label small">Needed</label><input class="form-control form-control-sm" type="number" min="0" name="needed" value="<%= s.needed %>"></div>
                 <div class="col-md-6"><label class="form-label small">Description</label><input class="form-control form-control-sm" name="description" value="<%= s.description || '' %>"></div>
-                <div class="col-md-6"><label class="form-label small">Filled from</label><select class="form-select form-select-sm" name="pool"><option value="general" <%= s.pool !== 'lector' ? 'selected' : '' %>>Common sign-up (listed as a ministry)</option><option value="lector" <%= s.pool === 'lector' ? 'selected' : '' %>>Lector sign-up</option></select></div>
-                <div class="col-md-6 text-end"><button class="btn btn-sm btn-navy">Save role</button></div>
+                <div class="col-md-4"><label class="form-label small">Filled from</label><select class="form-select form-select-sm" name="pool">
+                  <option value="general" <%= s.pool === 'general' ? 'selected' : '' %>>Common sign-up</option>
+                  <option value="lector" <%= s.pool === 'lector' ? 'selected' : '' %>>Lector sign-up</option>
+                  <option value="external" <%= s.pool === 'external' ? 'selected' : '' %>>Another team (not assigned here)</option></select></div>
+                <div class="col-md-4"><label class="form-label small">Sign-up option</label><input class="form-control form-control-sm" name="signup_as" list="option-names" value="<%= s.signup_as || '' %>" placeholder="Defaults to the role name"></div>
+                <div class="col-md-4"><label class="form-label small">Handled by (other team)</label><input class="form-control form-control-sm" name="handled_by" value="<%= s.handled_by || '' %>" placeholder="e.g. Music ministry"></div>
+                <div class="col-12 d-flex justify-content-between align-items-center"><span class="small muted">Roles with the same sign-up option share one pool of volunteers.</span><button class="btn btn-sm btn-navy">Save role</button></div>
               </form>
               <form method="post" action="/admin/slots/<%= s.id %>/delete" class="text-end mb-2" data-confirm="Remove this role<%= s.signups.length ? ' and its ' + s.signups.length + ' sign-up(s)' : '' %>?">
                 <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -56,7 +65,7 @@
               </form>
             </div>
 
-            <% if (!s.signups.length) { %><div class="small muted">Nobody assigned yet.</div><% } %>
+            <% if (!s.signups.length && !s.external) { %><div class="small muted">Nobody assigned yet.</div><% } %>
             <% s.signups.forEach(g => { %>
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-top small">
                 <div>
@@ -81,16 +90,18 @@
               </div>
             <% }) %>
             <% const nCand = s.candidates[0].length + s.candidates[1].length + s.candidates[2].length; %>
+            <% if (!s.external) { %>
             <form method="post" action="/admin/slots/<%= s.id %>/assign" class="d-flex gap-2 mt-2">
               <input type="hidden" name="_csrf" value="<%= csrf %>">
               <select class="form-select form-select-sm" name="volunteer_id" required aria-label="Choose someone to assign as <%= s.role %>" <%= nCand ? '' : 'disabled' %>>
-                <option value=""><%= nCand ? 'Assign someone… (' + s.candidates[0].length + ' available and interested)' : 'No volunteers in the pool yet' %></option>
-                <% [['Available and asked for this ministry', 0], ['Available, other ministries', 1], ['Everyone else (not available or other pool)', 2]].forEach(([label, t]) => { if (s.candidates[t].length) { %>
+                <option value=""><%= nCand ? 'Assign someone… (' + s.candidates[0].length + ' available and signed up as ' + s.signup_as + ')' : 'No volunteers in the pool yet' %></option>
+                <% [['Available and signed up as ' + s.signup_as, 0], ['Available, other ministries', 1], ['Everyone else (not available or other form)', 2]].forEach(([label, t]) => { if (s.candidates[t].length) { %>
                   <optgroup label="<%= label %>"><% s.candidates[t].forEach(c => { %><option value="<%= c.id %>"><%= c.label %></option><% }) %></optgroup>
                 <% } }) %>
               </select>
               <button class="btn btn-sm btn-navy text-nowrap" <%= nCand ? '' : 'disabled' %>>Assign</button>
             </form>
+            <% } %>
           </div>
         <% }) %>
       </div>
@@ -102,9 +113,12 @@
           <div class="col-md-5"><label class="form-label small">Role</label><input class="form-control" name="role" placeholder="e.g. Cross bearer" required></div>
           <div class="col-md-2"><label class="form-label small">Needed</label><input class="form-control" type="number" min="0" name="needed" value="1"></div>
           <div class="col-md-5"><label class="form-label small">Description</label><input class="form-control" name="description"></div>
-          <div class="col-md-8"><label class="form-label small">Filled from</label><select class="form-select" name="pool"><option value="general">Common sign-up (listed as a ministry)</option><option value="lector">Lector sign-up</option></select></div>
-          <div class="col-md-4 text-end"><button class="btn btn-navy">Add role</button></div>
+          <div class="col-md-4"><label class="form-label small">Filled from</label><select class="form-select" name="pool"><option value="general">Common sign-up</option><option value="lector">Lector sign-up</option><option value="external">Another team (not assigned here)</option></select></div>
+          <div class="col-md-4"><label class="form-label small">Sign-up option</label><input class="form-control" name="signup_as" list="option-names" placeholder="Defaults to the role name"></div>
+          <div class="col-md-4"><label class="form-label small">Handled by (other team)</label><input class="form-control" name="handled_by" placeholder="e.g. Music ministry"></div>
+          <div class="col-12 d-flex justify-content-between align-items-center"><span class="small muted">Pick an existing sign-up option (e.g. Altar server – Roman Rite) to fill this role from that pool.</span><button class="btn btn-navy">Add role</button></div>
         </form>
+        <datalist id="option-names"><% optionNames.forEach(n => { %><option value="<%= n %>"></option><% }) %></datalist>
       </div>
     </div>
 
