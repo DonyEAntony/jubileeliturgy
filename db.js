@@ -267,6 +267,12 @@ if (!getSetting('clergy_seeded')) {
   })();
 }
 
+// All liturgies are in Spilman Auditorium. Update celebrations still showing the old placeholder only.
+if (!getSetting('location_spilman')) {
+  db.prepare("UPDATE events SET location = ? WHERE location = ? OR location IS NULL OR location = ''").run(seed.LOCATION, seed.OLD_LOCATION);
+  setSetting('location_spilman', 1);
+}
+
 const setDefault = db.prepare('INSERT OR IGNORE INTO settings (key,value) VALUES (?,?)');
 for (const [k, v] of Object.entries(seed.settings)) setDefault.run(k, v);
 

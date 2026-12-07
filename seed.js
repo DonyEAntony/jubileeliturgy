@@ -2,7 +2,8 @@
 // Starting content, taken from the UPSTREAM Master Liturgical Coordination Plan (working draft).
 // Everything here can be edited in the admin screens after the first run.
 
-const LOCATION = 'Ridgecrest Conference Center, NC (room TBD)';
+const LOCATION = 'Spilman Auditorium, Ridgecrest Conference Center, 1 Ridgecrest Drive, Black Mountain, NC 28711';
+const OLD_LOCATION = 'Ridgecrest Conference Center, NC (room TBD)';
 
 // Each role (slot) belongs to a sign-up option ("signup_as"). Volunteers choose sign-up options;
 // coordinators assign them to any role in that option. pool: 'general' (common form), 'lector'
@@ -83,6 +84,8 @@ const clergyAssignments = [
 ];
 
 module.exports = {
+  LOCATION,
+  OLD_LOCATION,
   clergy,
   clergyAssignments,
   groupDescriptions,
