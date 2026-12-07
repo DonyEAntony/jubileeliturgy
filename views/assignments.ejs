@@ -1,0 +1,55 @@
+<%- include('partials/head') %>
+<main class="container mt-4" style="max-width:820px">
+  <div class="section-title mb-1">Find my assignments</div>
+  <h1 class="mb-1">My assignments</h1>
+  <p class="muted mb-3">Enter your last name to see where you're serving. To accept or decline an assignment, enter the email you signed up with.</p>
+
+  <form method="get" action="/assignments" class="card p-3 mb-4">
+    <div class="row g-2 align-items-end">
+      <div class="col-sm-8"><label class="form-label small" for="last">Last name</label><input class="form-control form-control-lg" id="last" name="last" value="<%= last %>" minlength="2" maxlength="60" autocomplete="family-name" required placeholder="e.g. Thomas"></div>
+      <div class="col-sm-4 d-grid"><button class="btn btn-navy btn-lg">Look up</button></div>
+    </div>
+  </form>
+
+  <% if (people) { %>
+    <% if (last.trim().length < 2) { %>
+      <div class="alert alert-warning">Please enter at least two letters of your last name.</div>
+    <% } else if (!people.length) { %>
+      <div class="card p-4"><p class="mb-2">No one with the last name <strong><%= last %></strong> has signed up yet.</p>
+        <p class="small muted mb-0">Check the spelling, or try the last word of your name as you entered it. Not signed up? <a href="/signup">Sign up to serve</a> or <a href="/lectors">sign up as a lector</a>.</p></div>
+    <% } %>
+    <% const fmtStatus = st => st === 'confirmed' ? ['status-confirmed', 'Confirmed'] : ['status-pending', 'Assigned: please reply']; %>
+    <% people.forEach(p => { %>
+      <div class="card p-3 p-md-4 mb-3">
+        <h2 class="h5 mb-2"><%= p.name %></h2>
+        <% if (!p.signups.length) { %>
+          <p class="small muted mb-0">Signed up. No assignments yet; the liturgy team will make them closer to the conference.</p>
+        <% } %>
+        <% p.signups.forEach(g => { const [cls, label] = fmtStatus(g.status); %>
+          <div class="slot-row" id="a-<%= g.id %>">
+            <div class="d-flex flex-wrap justify-content-between gap-2">
+              <div>
+                <div class="fw-semibold"><%= g.role %></div>
+                <div class="small"><a href="/events/<%= g.slug %>"><%= g.title %></a> · <%= fmtShort(g.event_date) %><%= g.start_time && g.start_time !== 'TBD' ? ' · ' + g.start_time : '' %></div>
+                <% if (g.rehearsal) { %><div class="small muted">Rehearsal: <%= g.rehearsal %></div><% } %>
+              </div>
+              <div><span class="badge-status <%= cls %>"><%= label %></span></div>
+            </div>
+            <% if (g.status !== 'confirmed') { %>
+              <form method="post" action="/assignments/respond" class="row g-2 align-items-center mt-2">
+                <input type="hidden" name="_csrf" value="<%= csrf %>">
+                <input type="hidden" name="id" value="<%= g.id %>">
+                <input type="hidden" name="last" value="<%= last %>">
+                <div class="col-sm-6"><input class="form-control form-control-sm" type="email" name="email" placeholder="Email you signed up with" aria-label="Email you signed up with" autocomplete="email" required></div>
+                <div class="col-sm-6 d-flex gap-2"><button class="btn btn-sm btn-success" name="answer" value="accept">Accept</button><button class="btn btn-sm btn-outline-secondary" name="answer" value="decline">Can't make it</button></div>
+                <% if (typeof respondError !== 'undefined' && respondError.id === g.id) { %><div class="col-12 small text-danger"><%= respondError.msg %></div><% } %>
+              </form>
+            <% } %>
+          </div>
+        <% }) %>
+      </div>
+    <% }) %>
+  <% } %>
+  <p class="small muted mt-4">Have a volunteer account? <a href="/login?next=/me">Log in</a> to see and manage everything in one place.</p>
+</main>
+<%- include('partials/foot') %>

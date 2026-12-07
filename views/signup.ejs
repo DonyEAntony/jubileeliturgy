@@ -12,6 +12,9 @@
     <p class="muted mb-4">Altar servers, masters of ceremonies, sacristans, decor and more. Choose the ministries you'd like and the celebrations you can be at. The liturgy team makes all assignments and will confirm with you. <a href="/lectors">Want to be a lector?</a></p>
   <% } %>
 
+  <% if (!volunteer && !errors.length) { %>
+    <div class="small muted mb-3">No account needed. Signed up before? Use the same email and we'll add these choices to your sign-up. To see your assignments later, go to <a href="/assignments">My assignments</a> and enter your last name.</div>
+  <% } %>
   <% if (alreadyIn && !errors.length) { %>
     <div class="alert alert-info">You're already signed up here. Make any changes below and submit to update.</div>
   <% } %>
@@ -21,6 +24,7 @@
 
   <form method="post" action="<%= action %>" novalidate>
     <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
 
     <% let step = 1; %>
     <div class="section-title mb-2"><%= step++ %> · <%= kind === 'lector' ? 'Where you would like to proclaim' : "Ministries you'd like to serve in" %></div>
@@ -76,7 +80,8 @@
     <div class="card p-3 p-md-4 mb-3">
       <div class="row g-3">
         <div class="col-md-6"><label class="form-label" for="name">Full name *</label><input class="form-control" id="name" name="name" value="<%= form.name || '' %>" autocomplete="name" required></div>
-        <div class="col-md-6"><label class="form-label" for="email">Email</label><input class="form-control" id="email" type="email" value="<%= volunteer.email %>" disabled><div class="form-text">Your account email</div></div>
+        <% if (volunteer) { %><div class="col-md-6"><label class="form-label" for="email">Email</label><input class="form-control" id="email" type="email" value="<%= volunteer.email %>" disabled><div class="form-text">Your account email</div></div>
+        <% } else { %><div class="col-md-6"><label class="form-label" for="email">Email *</label><input class="form-control" id="email" name="email" type="email" maxlength="200" value="<%= form.email || '' %>" autocomplete="email" required><div class="form-text">You'll enter it again to accept or decline your assignments.</div></div><% } %>
         <div class="col-md-6"><label class="form-label" for="phone">Mobile number *</label><input class="form-control" id="phone" name="phone" type="tel" value="<%= form.phone || '' %>" autocomplete="tel" required></div>
         <div class="col-md-6"><label class="form-label" for="community">Jesus Youth community or parish *</label><input class="form-control" id="community" name="community" value="<%= form.community || '' %>" required></div>
         <div class="col-md-4"><label class="form-label" for="state">State</label><input class="form-control" id="state" name="state" value="<%= form.state || '' %>"></div>

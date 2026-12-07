@@ -258,7 +258,10 @@ app.post('/register', registerLimiter, (req, res, next) => {
   const nextUrl = safeNext(b.next, '/me');
   if (errors.length) return res.status(400).render('register', { title: 'Create your volunteer account', form, errors, next: b.next || '' });
 
-  const info = db.prepare(`INSERT INTO volunteers (name,email,phone,community,state,token,password_hash,kind,interests,availability,last_login)
+  const earlier = db.prepare('SELECT id FROM volunteers WHERE email = ? AND password_hash IS NULL ORDER BY id LIMIT 1').get(form.email);
+  const info = earlier
+    ? (db.prepare("UPDATE volunteers SET password_hash = ?, last_login = datetime('now') WHERE id = ?").run(bcrypt.hashSync(pass, 12), earlier.id), { lastInsertRowid: earlier.id })
+    : db.prepare(`INSERT INTO volunteers (name,email,phone,community,state,token,password_hash,kind,interests,availability,last_login)
     VALUES (?,?,?,?,?,?,?,'general','[]','[]',datetime('now'))`)
     .run(form.name, form.email, form.phone, form.community, form.state, crypto.randomBytes(18).toString('base64url'), bcrypt.hashSync(pass, 12));
   startSession(req, err => {
@@ -304,7 +307,7 @@ app.post('/logout', (req, res, next) => {
   done();
 });
 
-// ---------- Sign-up forms (login required) ----------
+// ---------- Sign-up forms (no login needed; volunteers with accounts get their details filled in) ----------
 // Nobody picks a Mass: volunteers give ministries + availability, coordinators assign.
 const KINDS = {
   general: { path: '/signup', title: 'Sign up to serve' },
@@ -340,22 +343,24 @@ const externalTeams = () => db.prepare(`SELECT s.handled_by AS team, GROUP_CONCA
 
 const PROFILE_FIELDS = ['name', 'phone', 'community', 'state', 'arrival', 'departure', 'rite', 'languages', 'experience', 'accessibility', 'notes'];
 function renderSignup(req, res, kind, extra = {}, status = 200) {
-  const v = req.volunteer;
+  const v = req.volunteer || {};
   const k = KINDS[kind];
   res.status(status).render('signup', {
     title: k.title, kind, action: k.path, events: q.publishedEvents.all(),
     options: signupOptions(kind), externalTeams: kind === 'general' ? externalTeams() : [],
     form: { ...v }, interests: parseList(v.interests), availability: parseList(v.availability), errors: [],
-    alreadyIn: membership(parseList(v.interests))[kind].length > 0,
+    alreadyIn: !!req.volunteer && membership(parseList(v.interests))[kind].length > 0,
     ...extra,
   });
 }
 
 for (const kind of Object.keys(KINDS)) {
-  app.get(KINDS[kind].path, requireVolunteer, (req, res) => renderSignup(req, res, kind));
-  app.post(KINDS[kind].path, requireVolunteer, signupLimiter, (req, res) => {
+  app.get(KINDS[kind].path, (req, res) => renderSignup(req, res, kind));
+  app.post(KINDS[kind].path, signupLimiter, (req, res) => {
     const b = req.body;
+    if (clean(b.website)) return res.redirect(KINDS[kind].path);
     const v = req.volunteer;
+    const email = v ? v.email : clean(b.email, 200).toLowerCase();
     const form = {
       name: clean(b.name, 120), phone: clean(b.phone, 40), community: clean(b.community, 120), state: clean(b.state, 40),
       arrival: clean(b.arrival, 60), departure: clean(b.departure, 60), rite: clean(b.rite, 40), languages: clean(b.languages, 120),
@@ -369,12 +374,35 @@ for (const kind of Object.keys(KINDS)) {
 
     const errors = [];
     if (!form.name) errors.push('Please enter your name.');
+    if (!v && !EMAIL_RE.test(email)) errors.push('Please enter a valid email address. You will use it to accept or decline your assignments.');
     if (!form.phone) errors.push('Please enter a mobile number so coordinators can reach you on site.');
     if (!form.community) errors.push('Please enter your Jesus Youth community or parish.');
     if (!chosen.length) errors.push(kind === 'lector' ? 'Please choose Roman Rite, Holy Qurbana or both.' : 'Please choose at least one ministry.');
     if (!availability.length) errors.push('Please choose at least one celebration you are available for.');
     if (!b.consent) errors.push('Please confirm that the liturgy team may contact you about serving.');
-    if (errors.length) return renderSignup(req, res, kind, { form: { ...v, ...form, willing_to_lead: willing }, interests: chosen, availability, errors }, 400);
+    if (errors.length) return renderSignup(req, res, kind, { form: { ...v, ...form, email, willing_to_lead: willing }, interests: chosen, availability, errors }, 400);
+
+    if (!v) {
+      // No account: match an earlier sign-up by email and add to it, or start a new record.
+      // Adding (never removing) means a mistyped or reused email can't wipe anyone's choices.
+      const prev = db.prepare('SELECT * FROM volunteers WHERE email = ? ORDER BY id LIMIT 1').get(email);
+      const last = lastName(form.name);
+      if (prev) {
+        const interests = [...new Set([...parseList(prev.interests), ...chosen])];
+        const avail = [...new Set([...parseList(prev.availability), ...availability])];
+        const filled = Object.fromEntries(PROFILE_FIELDS.map(f => [f, prev[f] || form[f] || null]));
+        db.prepare(`UPDATE volunteers SET ${PROFILE_FIELDS.map(f => `${f}=@${f}`).join(',')}, willing_to_lead=MAX(willing_to_lead, @willing), availability=@availability,
+          interests=@interests, lector=@lector WHERE id = @id`)
+          .run({ ...filled, willing, availability: JSON.stringify(avail), interests: JSON.stringify(interests), lector: membership(interests).lector.length ? 1 : 0, id: prev.id });
+      } else {
+        db.prepare(`INSERT INTO volunteers (${PROFILE_FIELDS.join(',')}, email, token, kind, willing_to_lead, availability, interests, lector)
+          VALUES (${PROFILE_FIELDS.map(f => '@' + f).join(',')}, @email, @token, 'general', @willing, @availability, @interests, @lector)`)
+          .run({ ...form, email, token: crypto.randomBytes(18).toString('base64url'), willing, availability: JSON.stringify(availability), interests: JSON.stringify(chosen), lector: kind === 'lector' ? 1 : 0 });
+      }
+      flash(req, 'success', (prev ? "Thank you! We've added these choices to your earlier sign-up. " : "Thank you! You're in the " + (kind === 'lector' ? 'lector' : 'volunteer') + ' pool. ')
+        + 'The liturgy team will make the assignments. Check back here with your last name to see them.');
+      return res.redirect('/assignments?last=' + encodeURIComponent(last));
+    }
 
     // Replace this pool's choices; keep the other pool's.
     const other = membership(parseList(v.interests))[kind === 'lector' ? 'general' : 'lector'];
@@ -389,11 +417,47 @@ for (const kind of Object.keys(KINDS)) {
   });
 }
 
-// ---------- My assignments (volunteer, login required) ----------
 const volunteerSignups = db.prepare(`
   SELECT g.id, g.status, s.role, e.title, e.event_date, e.start_time, e.location, e.rehearsal, e.slug
   FROM signups g JOIN slots s ON s.id = g.slot_id JOIN events e ON e.id = s.event_id
   WHERE g.volunteer_id = ? ORDER BY e.event_date, s.sort`);
+
+// ---------- Find my assignments (no login: by last name; email to accept or decline) ----------
+const normName = s => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const lastName = name => { const p = String(name || '').trim().split(/\s+/); return p[p.length - 1] || ''; };
+const lookupLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false });
+const respondLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false });
+function lookupByLastName(last) {
+  const q2 = normName(last);
+  if (q2.length < 2) return [];
+  return db.prepare('SELECT id, name, interests FROM volunteers ORDER BY name COLLATE NOCASE').all()
+    .filter(v => { const n = normName(v.name); return n === q2 || n.endsWith(' ' + q2); })
+    .map(v => ({ id: v.id, name: v.name, signedUp: parseList(v.interests).length > 0,
+      signups: volunteerSignups.all(v.id).filter(g => g.status !== 'declined') }))
+    .filter(v => v.signedUp || v.signups.length);
+}
+app.get('/assignments', lookupLimiter, (req, res) => {
+  if (req.volunteer && !req.query.last) return res.redirect('/me');
+  const last = clean(req.query.last, 60);
+  res.render('assignments', { title: 'My assignments', last, people: last ? lookupByLastName(last) : null });
+});
+app.post('/assignments/respond', respondLimiter, (req, res) => {
+  const last = clean(req.body.last, 60);
+  const back = '/assignments?last=' + encodeURIComponent(last);
+  const g = db.prepare('SELECT g.id, v.email FROM signups g JOIN volunteers v ON v.id = g.volunteer_id WHERE g.id = ?').get(toInt(req.body.id));
+  const email = clean(req.body.email, 200).toLowerCase();
+  if (!g || !email || String(g.email).toLowerCase() !== email) {
+    return res.status(400).render('assignments', { title: 'My assignments', last, people: lookupByLastName(last),
+      respondError: { id: toInt(req.body.id), msg: "That email doesn't match the one used to sign up. Use the same email, or contact the liturgy team." } });
+  }
+  const status = req.body.answer === 'accept' ? 'confirmed' : 'declined';
+  db.prepare('UPDATE signups SET status = ? WHERE id = ?').run(status, g.id);
+  flash(req, 'success', status === 'confirmed' ? 'Thank you! Your assignment is confirmed.' : 'Thanks for letting us know. A coordinator will find someone else.');
+  res.redirect(back);
+});
+
+// ---------- My assignments (volunteer, login required) ----------
+
 
 app.get('/me', requireVolunteer, (req, res) => {
   const v = req.volunteer;
