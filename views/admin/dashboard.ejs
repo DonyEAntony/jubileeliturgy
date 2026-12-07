@@ -26,7 +26,7 @@
             <a class="btn btn-sm btn-navy" href="/admin/events/<%= ev.id %>">Manage</a>
           </div>
         </div>
-        <div class="small muted mb-3">Celebrant: <%= ev.celebrant || 'TBD' %> · Homilist: <%= ev.homilist || 'TBD' %> · <%= ev.start_time || 'TBD' %></div>
+        <div class="small muted mb-3">Celebrant: <% if (ev.celebrantAdmin) { %><%= ev.celebrantAdmin %><% } else { %><span style="color:var(--wait)">not assigned</span><% } %> · Homilist: <% if (ev.homilistAdmin) { %><%= ev.homilistAdmin %><% } else { %><span style="color:var(--wait)">not assigned</span><% } %> · <%= ev.start_time || 'TBD' %> · <a href="/admin/events/<%= ev.id %>#clergy">clergy</a></div>
         <div class="table-responsive">
           <table class="table table-sm table-roster mb-0">
             <thead class="small muted"><tr><th>Role</th><th class="text-end">Need</th><th class="text-end">Conf.</th><th class="text-end" title="Assigned, awaiting reply">Asgd.</th><th class="text-end">Open</th><th style="width:28%"></th></tr></thead>

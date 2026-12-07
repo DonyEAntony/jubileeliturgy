@@ -1,0 +1,28 @@
+<%- include('../partials/head') %>
+<main class="container mt-4" style="max-width:900px">
+  <div class="d-flex justify-content-between align-items-center no-print mb-3">
+    <a href="/admin/clergy" class="small">← Clergy</a>
+    <button class="btn btn-sm btn-navy" data-print>Print</button>
+  </div>
+  <div class="section-title"><%= settings.site_title %></div>
+  <h1 class="h2 mb-3">Clergy schedule</h1>
+  <% events.forEach(e => { %>
+    <section class="mb-4" style="break-inside:avoid">
+      <h2 class="h5 mb-0"><%= e.title %></h2>
+      <div class="muted small mb-2"><%= fmtDate(e.event_date) %> · <%= e.start_time || 'TBD' %> · <%= e.rite === 'Roman' ? 'Roman Rite' : e.rite %></div>
+      <table class="table table-sm table-bordered small mb-0">
+        <tbody>
+        <% e.clergyRoles.forEach(r => { const people = r.people.filter(p => p.status !== 'declined'); %>
+          <tr>
+            <th style="width:30%" class="fw-semibold"><%= r.role %></th>
+            <td><% if (!people.length) { %><span class="muted"><%= r.role === 'Principal celebrant' && e.celebrant ? 'Not assigned (plan: ' + e.celebrant + ')' : r.role === 'Homilist' && e.homilist ? 'Not assigned (plan: ' + e.homilist + ')' : '—' %></span><% } %>
+              <%= people.map(p => p.display + (p.status === 'pending' ? ' (invited)' : '')).join(', ') %></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </section>
+  <% }) %>
+  <p class="small muted">"Invited" = not yet confirmed. Printed <%= printedAt %> (Eastern).</p>
+</main>
+<%- include('../partials/foot') %>

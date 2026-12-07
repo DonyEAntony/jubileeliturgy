@@ -1,0 +1,40 @@
+<%- include('../partials/head') %>
+<main class="container mt-4" style="max-width:960px">
+  <a href="/admin/clergy" class="small">← Clergy</a>
+  <h1 class="h2 mt-2 mb-3"><%= clergyName(c) %> <span class="badge text-bg-light fs-6 align-middle"><%= RANK_LABEL[c.rank] %></span></h1>
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card p-4">
+        <h2 class="h5">Details</h2>
+        <form method="post" action="/admin/clergy/<%= c.id %>" class="row g-2">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <%- include('_clergy-fields', { c }) %>
+          <div class="col-12 text-end"><button class="btn btn-navy">Save</button></div>
+        </form>
+        <% if (user.role === 'admin') { %>
+        <form method="post" action="/admin/clergy/<%= c.id %>/delete" class="text-end mt-3" data-confirm="Remove <%= clergyName(c) %> and all their assignments?">
+          <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Remove from clergy list</button>
+        </form>
+        <% } %>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card p-4">
+        <h2 class="h5">Schedule</h2>
+        <% if (!schedule.length) { %><p class="muted small mb-0">Not assigned yet. Open a celebration and use <strong>Assign clergy</strong>.</p><% } %>
+        <% schedule.forEach(a => { %>
+          <div class="slot-row small d-flex justify-content-between align-items-center gap-2">
+            <div><strong><%= a.role %></strong><div class="muted"><a href="/admin/events/<%= a.event_id %>#clergy"><%= fmtShort(a.event_date) %> · <%= a.title %></a></div><% if (a.note) { %><div><%= a.note %></div><% } %></div>
+            <form method="post" action="/admin/clergy-assignments/<%= a.id %>/status">
+              <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/admin/clergy/<%= c.id %>">
+              <select class="form-select form-select-sm badge-status status-<%= a.status %>" name="status" data-autosubmit aria-label="Status">
+                <% [['pending', 'Invited'], ['confirmed', 'Confirmed'], ['declined', 'Declined']].forEach(([k, l]) => { %><option value="<%= k %>" <%= a.status === k ? 'selected' : '' %>><%= l %></option><% }) %>
+              </select>
+            </form>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+  </div>
+</main>
+<%- include('../partials/foot') %>

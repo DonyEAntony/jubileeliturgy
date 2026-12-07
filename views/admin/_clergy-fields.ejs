@@ -1,0 +1,14 @@
+<div class="col-md-3"><label class="form-label small">Order</label>
+  <select class="form-select" name="rank"><% [['bishop', 'Bishop'], ['priest', 'Priest'], ['deacon', 'Deacon']].forEach(([k, l]) => { %><option value="<%= k %>" <%= c.rank === k ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
+<div class="col-md-2"><label class="form-label small">Title</label><input class="form-control" name="title" value="<%= c.title || '' %>" placeholder="Fr., Bishop, Mar…"></div>
+<div class="col-md-7"><label class="form-label small">Name *</label><input class="form-control" name="name" value="<%= c.name || '' %>" required></div>
+<div class="col-md-3"><label class="form-label small">Rite</label>
+  <select class="form-select" name="rite"><% ['', 'Roman', 'Syro-Malabar', 'Syro-Malankara', 'Other'].forEach(r => { %><option value="<%= r %>" <%= (c.rite || '') === r ? 'selected' : '' %>><%= r || '—' %></option><% }) %></select></div>
+<div class="col-md-5"><label class="form-label small">Diocese / eparchy / religious order</label><input class="form-control" name="diocese" value="<%= c.diocese || '' %>"></div>
+<div class="col-md-4"><label class="form-label small">Languages</label><input class="form-control" name="languages" value="<%= c.languages || '' %>" placeholder="English, Malayalam"></div>
+<div class="col-md-4"><label class="form-label small">Email</label><input class="form-control" type="email" name="email" value="<%= c.email || '' %>"></div>
+<div class="col-md-4"><label class="form-label small">Mobile</label><input class="form-control" name="phone" value="<%= c.phone || '' %>"></div>
+<div class="col-md-2"><label class="form-label small">Arriving</label><input class="form-control" name="arrival" value="<%= c.arrival || '' %>" placeholder="Dec 29 am"></div>
+<div class="col-md-2"><label class="form-label small">Leaving</label><input class="form-control" name="departure" value="<%= c.departure || '' %>" placeholder="Jan 2 pm"></div>
+<div class="col-md-8"><label class="form-label small">Notes</label><input class="form-control" name="notes" value="<%= c.notes || '' %>"></div>
+<div class="col-md-4 d-flex align-items-end"><div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="suitability" value="1" id="suit-<%= c.id || 'new' %>" <%= c.suitability ? 'checked' : '' %>><label class="form-check-label small" for="suit-<%= c.id || 'new' %>">Letter of suitability / celebret received</label></div></div>

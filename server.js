@@ -157,16 +157,48 @@ app.use((req, res, next) => {
 });
 
 
+// ---------- Clergy helpers ----------
+// Which ranks may take which role. Deacons may preach; only bishops/priests celebrate, concelebrate or hear confessions.
+const CLERGY_ROLES = [
+  { role: 'Principal celebrant', ranks: ['bishop', 'priest'], single: true },
+  { role: 'Homilist', ranks: ['bishop', 'priest', 'deacon'], single: true },
+  { role: 'Concelebrant', ranks: ['bishop', 'priest'] },
+  { role: 'Deacon', ranks: ['deacon'] },
+  { role: 'Confessor', ranks: ['bishop', 'priest'] },
+  { role: 'Exposition / Benediction', ranks: ['bishop', 'priest', 'deacon'] },
+  { role: 'Adoration lead', ranks: ['bishop', 'priest', 'deacon'] },
+];
+const RANK_LABEL = { bishop: 'Bishop', priest: 'Priest', deacon: 'Deacon' };
+const clergyName = c => [c.title, c.name].filter(Boolean).join(' ');
+const clergyForEvent = db.prepare(`SELECT a.*, c.title, c.name, c.rank, c.rite, c.phone, c.email, c.suitability
+  FROM clergy_assignments a JOIN clergy c ON c.id = a.clergy_id WHERE a.event_id = ? ORDER BY a.id`);
+// Adds assigned clergy to an event; assigned names replace the free-text celebrant/homilist fields.
+function withClergy(ev) {
+  const all = clergyForEvent.all(ev.id).map(a => ({ ...a, display: clergyName(a) }));
+  const active = all.filter(a => a.status !== 'declined');
+  const by = role => active.filter(a => a.role === role).map(a => a.display + (a.status === 'pending' ? ' (invited)' : ''));
+  const pub = role => active.filter(a => a.role === role).map(a => a.display).join(', ');
+  return {
+    ...ev, clergy: all,
+    clergyRoles: CLERGY_ROLES.map(r => ({ ...r, people: all.filter(a => a.role === r.role) })),
+    celebrantShown: pub('Principal celebrant') || ev.celebrant,
+    homilistShown: pub('Homilist') || ev.homilist,
+    concelebrantsShown: pub('Concelebrant') || ev.concelebrants,
+    deaconsShown: pub('Deacon') || ev.deacons,
+    celebrantAdmin: by('Principal celebrant').join(', '), homilistAdmin: by('Homilist').join(', '),
+  };
+}
+
 // ---------- Public pages ----------
 app.get('/', (req, res) => {
-  const events = q.publishedEvents.all().map(withStats);
+  const events = q.publishedEvents.all().map(withStats).map(withClergy);
   res.render('home', { title: null, events });
 });
 
 app.get('/events/:slug', (req, res) => {
   const ev = q.eventBySlug.get(req.params.slug);
   if (!ev || (!ev.published && !req.user)) return res.status(404).render('error', { title: 'Not found', message: 'That celebration could not be found.' });
-  res.render('event', { title: ev.title, ev: withStats(ev) });
+  res.render('event', { title: ev.title, ev: withClergy(withStats(ev)) });
 });
 
 app.get('/resources', (req, res) => res.render('resources', { title: 'Resources' }));
@@ -432,7 +464,7 @@ const admin = express.Router();
 admin.use(requireAuth);
 
 admin.get('/', (req, res) => {
-  const events = q.events.all().map(withStats);
+  const events = q.events.all().map(withStats).map(withClergy);
   const totals = events.reduce((t, e) => ({ needed: t.needed + e.totals.needed, confirmed: t.confirmed + e.totals.confirmed, pending: t.pending + e.totals.pending, open: t.open + e.totals.open }), { needed: 0, confirmed: 0, pending: 0, open: 0 });
   const opts = signupOptions(null, { publishedOnly: false });
   const optPools = new Map(opts.map(o => [o.name, o.pool]));
@@ -477,9 +509,10 @@ function candidatesFor(ev, slots) {
 admin.get('/events/:id', (req, res) => {
   const ev = q.eventById.get(toInt(req.params.id));
   if (!ev) return res.redirect('/admin');
-  const full = withStats(ev);
+  const full = withClergy(withStats(ev));
   full.slots = candidatesFor(ev, full.slots.map(s => ({ ...s, signups: q.slotSignups.all(s.id) })));
-  res.render('admin/event', { title: ev.title, ev: full, optionNames: signupOptions(null, { publishedOnly: false }).map(o => o.name) });
+  const clergyList = db.prepare('SELECT * FROM clergy ORDER BY CASE rank WHEN \'bishop\' THEN 0 WHEN \'priest\' THEN 1 ELSE 2 END, name COLLATE NOCASE').all();
+  res.render('admin/event', { title: ev.title, ev: full, clergyList, CLERGY_ROLES, RANK_LABEL, clergyName, optionNames: signupOptions(null, { publishedOnly: false }).map(o => o.name) });
 });
 
 admin.post('/slots/:id/assign', (req, res) => {
@@ -598,7 +631,7 @@ admin.post('/signups/:id/delete', (req, res) => {
 admin.get('/events/:id/runsheet', (req, res) => {
   const ev = q.eventById.get(toInt(req.params.id));
   if (!ev) return res.redirect('/admin');
-  const full = withStats(ev);
+  const full = withClergy(withStats(ev));
   full.slots = full.slots.map(s => ({ ...s, signups: q.slotSignups.all(s.id).filter(g => g.status !== 'declined') }));
   full.memorials = db.prepare('SELECT name, date_of_death, community FROM memorials WHERE event_id = ? ORDER BY name COLLATE NOCASE').all(ev.id);
   res.render('admin/runsheet', { title: `Run sheet · ${ev.title}`, ev: full, printedAt: new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }) });
@@ -681,6 +714,127 @@ admin.get('/export.csv', (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="upstream-liturgy-assignments.csv"');
   res.send('﻿' + lines.join('\r\n'));
+});
+
+// ---------- Clergy roster (coordinators) ----------
+const CLERGY_FIELDS = { title: 40, name: 120, rite: 40, diocese: 120, phone: 40, email: 200, languages: 120, arrival: 60, departure: 60, notes: 1000 };
+function clergyFromBody(b) {
+  const c = {};
+  for (const [k, max] of Object.entries(CLERGY_FIELDS)) c[k] = clean(b[k], max) || null;
+  c.rank = ['bishop', 'priest', 'deacon'].includes(b.rank) ? b.rank : 'priest';
+  if (!c.title) c.title = { bishop: 'Bishop', priest: 'Fr.', deacon: 'Deacon' }[c.rank];
+  c.suitability = b.suitability ? 1 : 0;
+  return c;
+}
+const clergyOrder = "CASE c.rank WHEN 'bishop' THEN 0 WHEN 'priest' THEN 1 ELSE 2 END, c.name COLLATE NOCASE";
+
+admin.get('/clergy', (req, res) => {
+  const rank = ['bishop', 'priest', 'deacon'].includes(req.query.rank) ? req.query.rank : '';
+  const rows = db.prepare(`SELECT c.*,
+      (SELECT GROUP_CONCAT(e.event_date || '|' || e.title || '|' || a.role || '|' || a.status, '\n') FROM clergy_assignments a JOIN events e ON e.id = a.event_id WHERE a.clergy_id = c.id) AS asg
+    FROM clergy c ${rank ? 'WHERE c.rank = @rank' : ''} ORDER BY ${clergyOrder}`).all(rank ? { rank } : {})
+    .map(c => ({ ...c, assignments: (c.asg || '').split('\n').filter(Boolean).map(x => { const [date, title, role, status] = x.split('|'); return { date, title, role, status }; }).sort((a, b) => a.date.localeCompare(b.date)) }));
+  const counts = db.prepare("SELECT rank, COUNT(*) AS n FROM clergy GROUP BY rank").all().reduce((o, r) => ({ ...o, [r.rank]: r.n }), {});
+  res.render('admin/clergy', { title: 'Clergy', rows, rank, counts, RANK_LABEL, clergyName });
+});
+
+admin.post('/clergy', (req, res) => {
+  const c = clergyFromBody(req.body);
+  if (!c.name) { flash(req, 'danger', 'Enter a name.'); return res.redirect('/admin/clergy#add'); }
+  const info = db.prepare(`INSERT INTO clergy (title,name,rank,rite,diocese,phone,email,languages,arrival,departure,suitability,notes)
+    VALUES (@title,@name,@rank,@rite,@diocese,@phone,@email,@languages,@arrival,@departure,@suitability,@notes)`).run(c);
+  flash(req, 'success', `Added ${clergyName(c)}. Assign them from any celebration's page.`);
+  res.redirect(req.body.back && String(req.body.back).startsWith('/admin/events/') ? req.body.back : `/admin/clergy#c-${info.lastInsertRowid}`);
+});
+
+admin.get('/clergy/print', (req, res) => {
+  const events = q.events.all().map(withStats).map(withClergy);
+  res.render('admin/clergy-print', { title: 'Clergy schedule', events, printedAt: new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }) });
+});
+
+admin.get('/clergy.csv', (req, res) => {
+  const rows = db.prepare(`SELECT e.event_date, e.title AS celebration, a.role, a.status, c.title, c.name, c.rank, c.rite, c.diocese, c.phone, c.email, c.suitability, a.note
+    FROM clergy_assignments a JOIN clergy c ON c.id = a.clergy_id JOIN events e ON e.id = a.event_id ORDER BY e.event_date, e.sort, a.role, c.name`).all();
+  const head = ['Date', 'Celebration', 'Role', 'Status', 'Name', 'Rank', 'Rite', 'Diocese / eparchy', 'Phone', 'Email', 'Suitability letter', 'Note'];
+  const label = { pending: 'Invited', confirmed: 'Confirmed', declined: 'Declined' };
+  const lines = [head.join(',')].concat(rows.map(r => [r.event_date, r.celebration, r.role, label[r.status], clergyName(r), RANK_LABEL[r.rank], r.rite, r.diocese, r.phone, r.email, r.suitability ? 'Received' : 'Not yet', r.note].map(csvCell).join(',')));
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="upstream-clergy-schedule.csv"');
+  res.send('﻿' + lines.join('\r\n'));
+});
+
+admin.get('/clergy/:id', (req, res) => {
+  const c = db.prepare('SELECT * FROM clergy WHERE id = ?').get(toInt(req.params.id));
+  if (!c) return res.redirect('/admin/clergy');
+  const schedule = db.prepare(`SELECT a.*, e.title, e.event_date, e.start_time, e.id AS event_id FROM clergy_assignments a JOIN events e ON e.id = a.event_id
+    WHERE a.clergy_id = ? ORDER BY e.event_date, e.sort, a.id`).all(c.id);
+  res.render('admin/clergy-edit', { title: clergyName(c), c, schedule, RANK_LABEL, clergyName });
+});
+
+admin.post('/clergy/:id', (req, res) => {
+  const id = toInt(req.params.id);
+  const old = db.prepare('SELECT * FROM clergy WHERE id = ?').get(id);
+  if (!old) return res.redirect('/admin/clergy');
+  const c = clergyFromBody(req.body);
+  if (!c.name) { flash(req, 'danger', 'Name is required.'); return res.redirect(`/admin/clergy/${id}`); }
+  // A rank change must still fit their roles (e.g. a deacon can't stay principal celebrant).
+  const bad = db.prepare('SELECT DISTINCT role FROM clergy_assignments WHERE clergy_id = ?').all(id)
+    .map(r => r.role).filter(role => { const def = CLERGY_ROLES.find(x => x.role === role); return def && !def.ranks.includes(c.rank); });
+  if (bad.length) { flash(req, 'danger', `Can't change to ${RANK_LABEL[c.rank].toLowerCase()} while assigned as ${bad.join(', ')}. Remove those assignments first.`); return res.redirect(`/admin/clergy/${id}`); }
+  db.prepare(`UPDATE clergy SET title=@title, name=@name, rank=@rank, rite=@rite, diocese=@diocese, phone=@phone, email=@email, languages=@languages,
+    arrival=@arrival, departure=@departure, suitability=@suitability, notes=@notes WHERE id=@id`).run({ ...c, id });
+  flash(req, 'success', 'Saved.');
+  res.redirect(`/admin/clergy/${id}`);
+});
+
+admin.post('/clergy/:id/delete', requireAdmin, (req, res) => {
+  db.prepare('DELETE FROM clergy WHERE id = ?').run(toInt(req.params.id));
+  flash(req, 'success', 'Removed from the clergy list, with their assignments.');
+  res.redirect('/admin/clergy');
+});
+
+// Assign clergy to a celebration.
+admin.post('/events/:id/clergy', (req, res) => {
+  const ev = q.eventById.get(toInt(req.params.id));
+  if (!ev) return res.redirect('/admin');
+  const back = `/admin/events/${ev.id}#clergy`;
+  const c = db.prepare('SELECT * FROM clergy WHERE id = ?').get(toInt(req.body.clergy_id));
+  const def = CLERGY_ROLES.find(r => r.role === req.body.role);
+  if (!c || !def) { flash(req, 'danger', 'Choose a member of the clergy and a role.'); return res.redirect(back); }
+  if (!def.ranks.includes(c.rank)) {
+    flash(req, 'danger', `${clergyName(c)} is a ${RANK_LABEL[c.rank].toLowerCase()}; ${def.role} needs a ${def.ranks.map(r => RANK_LABEL[r].toLowerCase()).join(' or ')}.`);
+    return res.redirect(back);
+  }
+  const status = ['pending', 'confirmed'].includes(req.body.status) ? req.body.status : 'pending';
+  const r = db.prepare('INSERT OR IGNORE INTO clergy_assignments (event_id, clergy_id, role, status, note) VALUES (?,?,?,?,?)')
+    .run(ev.id, c.id, def.role, status, clean(req.body.note, 300) || null);
+  if (!r.changes) { flash(req, 'warning', `${clergyName(c)} is already ${def.role} at this celebration.`); return res.redirect(back); }
+  const warnings = [];
+  if (def.single) {
+    const others = db.prepare("SELECT c.title, c.name FROM clergy_assignments a JOIN clergy c ON c.id = a.clergy_id WHERE a.event_id = ? AND a.role = ? AND a.clergy_id != ? AND a.status != 'declined'").all(ev.id, def.role, c.id);
+    if (others.length) warnings.push(`${others.map(clergyName).join(', ')} is also ${def.role}.`);
+  }
+  if (def.role === 'Principal celebrant' && db.prepare("SELECT 1 FROM clergy_assignments WHERE event_id = ? AND clergy_id = ? AND role = 'Concelebrant' AND status != 'declined'").get(ev.id, c.id))
+    warnings.push('They are also listed as a concelebrant here.');
+  if (c.rank !== 'deacon' && c.rite && ev.rite && c.rite !== ev.rite && ['Principal celebrant', 'Concelebrant'].includes(def.role))
+    warnings.push(`They are ${c.rite} and this is a ${ev.rite === 'Roman' ? 'Roman Rite' : ev.rite} celebration; check bi-ritual faculties.`);
+  if (['bishop', 'priest'].includes(c.rank) && !c.suitability) warnings.push('Letter of suitability / celebret not yet marked as received.');
+  flash(req, warnings.length ? 'warning' : 'success', `Assigned ${clergyName(c)} as ${def.role}. ${warnings.join(' ')}`.trim());
+  res.redirect(back);
+});
+
+admin.post('/clergy-assignments/:id/status', (req, res) => {
+  const a = db.prepare('SELECT * FROM clergy_assignments WHERE id = ?').get(toInt(req.params.id));
+  if (!a) return res.redirect('/admin');
+  const status = ['pending', 'confirmed', 'declined'].includes(req.body.status) ? req.body.status : 'pending';
+  db.prepare('UPDATE clergy_assignments SET status = ? WHERE id = ?').run(status, a.id);
+  res.redirect(safeNext(req.body.back, `/admin/events/${a.event_id}#clergy`));
+});
+
+admin.post('/clergy-assignments/:id/delete', (req, res) => {
+  const a = db.prepare('SELECT * FROM clergy_assignments WHERE id = ?').get(toInt(req.params.id));
+  if (a) { db.prepare('DELETE FROM clergy_assignments WHERE id = ?').run(a.id); flash(req, 'success', 'Clergy assignment removed.'); }
+  res.redirect(safeNext(req.body.back, a ? `/admin/events/${a.event_id}#clergy` : '/admin'));
 });
 
 // ---------- In memoriam (coordinators) ----------

@@ -1,0 +1,51 @@
+<%- include('../partials/head') %>
+<main class="container mt-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+      <h1 class="h2 mb-0">Clergy</h1>
+      <div class="small muted"><%= counts.bishop || 0 %> bishops · <%= counts.priest || 0 %> priests · <%= counts.deacon || 0 %> deacons</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-sm btn-outline-secondary" href="/admin/clergy.csv">Download schedule CSV</a>
+      <a class="btn btn-sm btn-navy" href="/admin/clergy/print">Print clergy schedule</a>
+    </div>
+  </div>
+
+  <div class="d-flex gap-1 mb-3">
+    <% [['', 'All'], ['bishop', 'Bishops'], ['priest', 'Priests'], ['deacon', 'Deacons']].forEach(([k, label]) => { %>
+      <a class="btn btn-sm <%= rank === k ? 'btn-navy' : 'btn-outline-secondary' %>" href="/admin/clergy<%= k ? '?rank=' + k : '' %>"><%= label %></a>
+    <% }) %>
+  </div>
+
+  <div class="card mb-4">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 small align-middle">
+        <thead class="table-light"><tr><th>Name</th><th>Rite · diocese</th><th>Contact</th><th>Travel</th><th title="Letter of suitability / celebret">Suitability</th><th>Assignments</th></tr></thead>
+        <tbody>
+        <% if (!rows.length) { %><tr><td colspan="6" class="text-center muted py-4">No clergy yet. Add them below.</td></tr><% } %>
+        <% rows.forEach(c => { %>
+          <tr id="c-<%= c.id %>">
+            <td><a class="fw-semibold" href="/admin/clergy/<%= c.id %>"><%= clergyName(c) %></a><div><span class="badge text-bg-light"><%= RANK_LABEL[c.rank] %></span></div><% if (c.notes) { %><div class="muted"><%= c.notes %></div><% } %></td>
+            <td><%= c.rite || '—' %><div class="muted"><%= c.diocese || '' %></div><% if (c.languages) { %><div class="muted"><%= c.languages %></div><% } %></td>
+            <td><% if (c.email) { %><a href="mailto:<%= c.email %>"><%= c.email %></a><% } %><div><%= c.phone || '' %></div></td>
+            <td class="text-nowrap"><%= c.arrival || '' %><div class="muted"><%= c.departure || '' %></div></td>
+            <td><% if (c.rank === 'deacon') { %><span class="muted">n/a</span><% } else if (c.suitability) { %><span class="text-success fw-semibold">Received</span><% } else { %><span style="color:var(--wait)">Not yet</span><% } %></td>
+            <td style="min-width:240px"><% if (!c.assignments.length) { %><span class="muted">None</span><% } %>
+              <% c.assignments.forEach(a => { %><div><%= fmtShort(a.date) %> · <%= a.role %> <span class="badge-status status-<%= a.status %>"><%= a.status === 'pending' ? 'invited' : a.status %></span></div><% }) %></td>
+          </tr>
+        <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card p-4" id="add">
+    <h2 class="h5">Add a bishop, priest or deacon</h2>
+    <form method="post" action="/admin/clergy" class="row g-2">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <%- include('_clergy-fields', { c: { rank: 'priest' } }) %>
+      <div class="col-12 text-end"><button class="btn btn-navy">Add to clergy list</button></div>
+    </form>
+  </div>
+</main>
+<%- include('../partials/foot') %>

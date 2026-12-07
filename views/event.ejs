@@ -17,10 +17,10 @@
           <dt>Rite</dt><dd><%= ev.rite === 'Roman' ? 'Roman Rite' : ev.rite %></dd>
           <% if (ev.liturgical_day) { %><dt>Liturgical day</dt><dd><% if (ev.color) { %><span class="lit-dot lit-<%= ev.color.toLowerCase() %>"></span><% } %><%= ev.liturgical_day %><%= ev.color ? ' · ' + ev.color : '' %></dd><% } %>
           <dt>Time and place</dt><dd><%= ev.start_time || 'TBD' %> · <%= ev.location || 'TBD' %></dd>
-          <dt>Celebrant</dt><dd><%= ev.celebrant || 'TBD' %></dd>
-          <dt>Homilist</dt><dd><%= ev.homilist || 'TBD' %></dd>
-          <% if (ev.concelebrants) { %><dt>Concelebrants</dt><dd><%= ev.concelebrants %></dd><% } %>
-          <% if (ev.deacons) { %><dt>Deacon(s)</dt><dd><%= ev.deacons %></dd><% } %>
+          <dt>Celebrant</dt><dd><%= ev.celebrantShown || 'TBD' %></dd>
+          <dt>Homilist</dt><dd><%= ev.homilistShown || 'TBD' %></dd>
+          <% if (ev.concelebrantsShown) { %><dt>Concelebrants</dt><dd><%= ev.concelebrantsShown %></dd><% } %>
+          <% if (ev.deaconsShown) { %><dt>Deacon(s)</dt><dd><%= ev.deaconsShown %></dd><% } %>
           <% if (ev.mc) { %><dt>Master of ceremonies</dt><dd><%= ev.mc %></dd><% } %>
           <% if (ev.readings) { %><dt>Readings</dt><dd><%= ev.readings %></dd><% } %>
           <% if (ev.rehearsal) { %><dt>Rehearsal</dt><dd><%= ev.rehearsal %></dd><% } %>

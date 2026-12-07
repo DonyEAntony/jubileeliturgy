@@ -26,6 +26,7 @@ Stack: Node.js 22.13+ (uses the built-in `node:sqlite`, so there are no native a
 - Statuses: **Assigned** (awaiting the volunteer's reply), **Confirmed**, **Declined**
 - Run sheet: a printable roster of everyone assigned, with phone numbers and a "present" column
 - Volunteer pool: filter by pool, ministry, availability or "not yet assigned"; download the **Pool CSV** or the **Assignments CSV**
+- **Clergy**: a list of bishops, priests and deacons (title, rite, diocese or eparchy, contact details, travel dates, languages, and whether the letter of suitability or celebret has arrived). On each celebration's page, **Clergy** lets you assign Principal celebrant, Homilist, Concelebrant, Deacon, Confessor, Exposition / Benediction or Adoration lead, each marked Invited, Confirmed or Declined. It checks order (only bishops and priests celebrate, concelebrate or hear confessions; the Deacon role is for deacons) and warns about two principal celebrants, a rite mismatch (bi-ritual faculties) or a missing suitability letter. Assigned celebrants and homilists replace the plan text on the public pages, and there's a printable clergy schedule and a CSV. Clergy contact details are never public.
 - **In memoriam**: every submitted name, with search and "not yet assigned" filters. Assign each to a Mass, print the list per Mass (with or without biographies) for the celebrant, or download a CSV. Assigned names also appear on that Mass's run sheet.
 - Drafts: a new celebration starts hidden until you tick "Published"
 

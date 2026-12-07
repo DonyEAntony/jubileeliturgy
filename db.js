@@ -219,6 +219,54 @@ if (Number(getSetting('schema_version') || 1) < 2) {
 }
 db.exec("UPDATE slots SET signup_as = role WHERE signup_as IS NULL AND pool != 'external'");
 
+// ---- Clergy roster and clergy assignments (coordinators manage both; clergy have no login) ----
+db.exec(`
+CREATE TABLE IF NOT EXISTS clergy (
+  id INTEGER PRIMARY KEY,
+  title TEXT,                               -- e.g. Bishop, Fr., Deacon, Mar
+  name TEXT NOT NULL,
+  rank TEXT NOT NULL CHECK (rank IN ('bishop','priest','deacon')),
+  rite TEXT,                                -- Roman, Syro-Malabar, ...
+  diocese TEXT,                             -- diocese / eparchy / order
+  phone TEXT,
+  email TEXT,
+  languages TEXT,
+  arrival TEXT,
+  departure TEXT,
+  suitability INTEGER NOT NULL DEFAULT 0,   -- letter of suitability / celebret received
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS clergy_assignments (
+  id INTEGER PRIMARY KEY,
+  event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  clergy_id INTEGER NOT NULL REFERENCES clergy(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','confirmed','declined')),  -- pending = invited
+  note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (event_id, clergy_id, role)
+);
+CREATE INDEX IF NOT EXISTS idx_clergy_asg_event ON clergy_assignments(event_id);
+CREATE INDEX IF NOT EXISTS idx_clergy_asg_clergy ON clergy_assignments(clergy_id);
+`);
+// Load the clergy named in the master plan once, with their current assignments marked "invited".
+if (!getSetting('clergy_seeded')) {
+  db.transaction(() => {
+    if (db.prepare('SELECT COUNT(*) AS n FROM clergy').get().n === 0) {
+      const ids = {};
+      const insC = db.prepare('INSERT INTO clergy (title, name, rank, rite, diocese, notes) VALUES (?,?,?,?,?,?)');
+      for (const c of seed.clergy) ids[c.key] = Number(insC.run(c.title, c.name, c.rank, c.rite || null, c.diocese || null, c.notes || null).lastInsertRowid);
+      const insA = db.prepare("INSERT OR IGNORE INTO clergy_assignments (event_id, clergy_id, role, status, note) VALUES (?,?,?, 'pending', ?)");
+      for (const a of seed.clergyAssignments) {
+        const ev = db.prepare('SELECT id FROM events WHERE slug = ?').get(a.event);
+        if (ev && ids[a.clergy]) insA.run(ev.id, ids[a.clergy], a.role, a.note || null);
+      }
+    }
+    setSetting('clergy_seeded', 1);
+  })();
+}
+
 const setDefault = db.prepare('INSERT OR IGNORE INTO settings (key,value) VALUES (?,?)');
 for (const [k, v] of Object.entries(seed.settings)) setDefault.run(k, v);
 

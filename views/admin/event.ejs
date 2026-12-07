@@ -24,6 +24,66 @@
 
   <div class="row g-4">
     <div class="col-xl-7 order-xl-2" id="roles">
+      <div class="card p-3 p-md-4 mb-4" id="clergy">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <h2 class="h4 mb-0">Clergy</h2>
+          <a class="small" href="/admin/clergy">Manage clergy list →</a>
+        </div>
+        <% if (!ev.clergy.length) { %><p class="small muted">No clergy assigned yet.<%= ev.celebrant ? ' Plan: celebrant ' + ev.celebrant + '.' : '' %></p><% } %>
+        <% ev.clergyRoles.filter(r => r.people.length).forEach(r => { %>
+          <div class="slot-row">
+            <div class="fw-semibold small text-uppercase muted" style="letter-spacing:.05em"><%= r.role %></div>
+            <% r.people.forEach(p => { %>
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-1">
+                <div><a href="/admin/clergy/<%= p.clergy_id %>"><%= p.display %></a> <span class="small muted"><%= RANK_LABEL[p.rank] %><%= p.rite ? ' · ' + p.rite : '' %></span><% if (p.rank !== 'deacon' && !p.suitability) { %> <span class="badge text-bg-warning" title="Letter of suitability / celebret not yet received">no suitability letter</span><% } %><% if (p.note) { %><div class="small muted"><%= p.note %></div><% } %></div>
+                <div class="d-flex align-items-center gap-1">
+                  <form method="post" action="/admin/clergy-assignments/<%= p.id %>/status">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>">
+                    <select class="form-select form-select-sm badge-status status-<%= p.status %>" name="status" data-autosubmit aria-label="Status for <%= p.display %>">
+                      <% [['pending', 'Invited'], ['confirmed', 'Confirmed'], ['declined', 'Declined']].forEach(([k, l]) => { %><option value="<%= k %>" <%= p.status === k ? 'selected' : '' %>><%= l %></option><% }) %>
+                    </select>
+                  </form>
+                  <form method="post" action="/admin/clergy-assignments/<%= p.id %>/delete" data-confirm="Remove <%= p.display %> as <%= r.role %>?">
+                    <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-secondary" aria-label="Remove <%= p.display %>">✕</button>
+                  </form>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        <% }) %>
+        <% const missing = ['Principal celebrant', 'Homilist'].filter(role => !ev.clergy.some(a => a.role === role && a.status !== 'declined')); %>
+        <% if (missing.length) { %><div class="small mt-2" style="color:var(--wait)">Still needed: <%= missing.join(', ') %></div><% } %>
+
+        <form method="post" action="/admin/events/<%= ev.id %>/clergy" class="row g-2 align-items-end mt-2 bg-light rounded p-2 mx-0">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="col-md-5"><label class="form-label small mb-1" for="cl-who">Assign clergy</label>
+            <select class="form-select form-select-sm" id="cl-who" name="clergy_id" required>
+              <option value=""><%= clergyList.length ? 'Choose…' : 'Add clergy to the list first' %></option>
+              <% [['bishop', 'Bishops'], ['priest', 'Priests'], ['deacon', 'Deacons']].forEach(([k, label]) => { const list = clergyList.filter(c => c.rank === k); if (list.length) { %>
+                <optgroup label="<%= label %>"><% list.forEach(c => { %><option value="<%= c.id %>"><%= clergyName(c) %><%= c.rite ? ' (' + c.rite + ')' : '' %></option><% }) %></optgroup>
+              <% } }) %>
+            </select></div>
+          <div class="col-md-4"><label class="form-label small mb-1" for="cl-role">Role</label>
+            <select class="form-select form-select-sm" id="cl-role" name="role" required>
+              <% CLERGY_ROLES.forEach(r => { %><option value="<%= r.role %>"><%= r.role %><%= r.ranks.length < 3 ? ' (' + r.ranks.join('/') + ')' : '' %></option><% }) %>
+            </select></div>
+          <div class="col-md-3"><label class="form-label small mb-1" for="cl-status">Status</label>
+            <select class="form-select form-select-sm" id="cl-status" name="status"><option value="pending">Invited</option><option value="confirmed">Confirmed</option></select></div>
+          <div class="col-md-9"><input class="form-control form-control-sm" name="note" placeholder="Note (optional), e.g. arriving after the opening procession" aria-label="Note"></div>
+          <div class="col-md-3"><button class="btn btn-sm btn-navy w-100" <%= clergyList.length ? '' : 'disabled' %>>Assign</button></div>
+        </form>
+        <details class="mt-2"><summary class="small">Not on the list? Add a priest or deacon</summary>
+          <form method="post" action="/admin/clergy" class="row g-2 mt-1">
+            <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="/admin/events/<%= ev.id %>#clergy">
+            <div class="col-md-3"><select class="form-select form-select-sm" name="rank" aria-label="Order"><option value="priest">Priest</option><option value="deacon">Deacon</option><option value="bishop">Bishop</option></select></div>
+            <div class="col-md-2"><input class="form-control form-control-sm" name="title" placeholder="Title" aria-label="Title"></div>
+            <div class="col-md-4"><input class="form-control form-control-sm" name="name" placeholder="Name" required aria-label="Name"></div>
+            <div class="col-md-3"><select class="form-select form-select-sm" name="rite" aria-label="Rite"><option value="">Rite…</option><option>Roman</option><option>Syro-Malabar</option><option>Syro-Malankara</option><option>Other</option></select></div>
+            <div class="col-12 text-end"><button class="btn btn-sm btn-outline-secondary">Add, then assign above</button></div>
+          </form>
+        </details>
+      </div>
+
       <div class="card p-3 p-md-4 mb-4">
         <div class="d-flex justify-content-between align-items-center mb-1">
           <h2 class="h4 mb-0">Roles and assignments</h2>
@@ -137,8 +197,8 @@
           <div class="col-md-6"><label class="form-label small" for="f-color">Liturgical color</label>
             <select class="form-select" id="f-color" name="color"><% ['', 'White', 'Red', 'Green', 'Violet', 'Rose', 'Gold', 'Black'].forEach(c => { %><option value="<%= c %>" <%= (ev.color || '') === c ? 'selected' : '' %>><%= c || '—' %></option><% }) %></select></div>
           <% field('liturgical_day', 'Liturgical day', { col: 'col-12' }) %>
-          <% field('celebrant', 'Principal celebrant', { col: 'col-12' }) %>
-          <% field('homilist', 'Homilist', { col: 'col-12' }) %>
+          <% field('celebrant', 'Principal celebrant (plan text; an assigned celebrant replaces it on the site)', { col: 'col-12' }) %>
+          <% field('homilist', 'Homilist (plan text; an assigned homilist replaces it)', { col: 'col-12' }) %>
           <% field('concelebrants', 'Concelebrants', { col: 'col-12' }) %>
           <% field('deacons', 'Deacon(s)') %>
           <% field('mc', 'Master of ceremonies') %>

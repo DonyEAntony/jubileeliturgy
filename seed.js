@@ -55,7 +55,36 @@ const groupDescriptions = {
   [`Lector – ${Q}`]: 'Proclaims the readings at the Syro-Malabar Holy Qurbana.',
 };
 
+// Clergy named in the Master Liturgical Coordination Plan (working draft). Alternatives such as
+// "Bishop Dumas or Bishop Alex" are listed but not assigned; coordinators confirm everything.
+const clergy = [
+  { key: 'fernandes', title: 'Bishop', name: 'Earl Fernandes', rank: 'bishop', rite: 'Roman' },
+  { key: 'dumas', title: 'Bishop', name: 'Dumas', rank: 'bishop', rite: 'Roman', notes: 'Possible celebrant Dec 29 / Jan 1 (if available).' },
+  { key: 'alex', title: 'Bishop', name: 'Alex', rank: 'bishop', notes: 'Possible celebrant Dec 29 / Jan 1 (if available).' },
+  { key: 'bitaju', title: 'Fr.', name: 'Bitaju', rank: 'priest', notes: 'Possible celebrant Dec 29.' },
+  { key: 'pulickal', title: 'Fr.', name: 'Thomas Pulickal', rank: 'priest' },
+  { key: 'jacob', title: 'Fr.', name: 'Mathew Jacob', rank: 'priest', rite: 'Syro-Malabar' },
+  { key: 'delacy', title: 'Fr.', name: 'Stephen DeLacy', rank: 'priest', diocese: 'ADOP' },
+  { key: 'lobo', title: 'Fr.', name: 'Simon Lobo', rank: 'priest' },
+  { key: 'terrance', title: 'Fr.', name: 'Terrance', rank: 'priest' },
+  { key: 'rajeev', title: 'Fr.', name: 'Rajeev', rank: 'priest', notes: 'Possible exposition Dec 31 (or Fr. Kevin).' },
+  { key: 'kevin', title: 'Fr.', name: 'Kevin', rank: 'priest', notes: 'Possible exposition Dec 31 (or Fr. Rajeev).' },
+  { key: 'dony', title: 'Deacon', name: 'Dony', rank: 'deacon', notes: 'Overall liturgical coordinator.' },
+];
+const clergyAssignments = [
+  { event: 'dec-29-opening-mass', clergy: 'pulickal', role: 'Homilist' },
+  { event: 'dec-30-mass', clergy: 'fernandes', role: 'Principal celebrant' },
+  { event: 'dec-30-mass', clergy: 'fernandes', role: 'Homilist' },
+  { event: 'dec-30-mass', clergy: 'dony', role: 'Adoration lead' },
+  { event: 'dec-30-mass', clergy: 'lobo', role: 'Adoration lead' },
+  { event: 'dec-30-mass', clergy: 'terrance', role: 'Exposition / Benediction' },
+  { event: 'dec-31-holy-qurbana', clergy: 'jacob', role: 'Principal celebrant' },
+  { event: 'dec-31-holy-qurbana', clergy: 'delacy', role: 'Homilist' },
+];
+
 module.exports = {
+  clergy,
+  clergyAssignments,
   groupDescriptions,
   settings: {
     site_title: 'UPSTREAM Liturgy',
