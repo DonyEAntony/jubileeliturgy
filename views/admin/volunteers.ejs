@@ -42,6 +42,10 @@
               <details class="mb-1"><summary class="small">Reset password</summary>
                 <form method="post" action="/admin/volunteers/<%= v.id %>/password" class="d-flex gap-1 mt-1"><input type="hidden" name="_csrf" value="<%= csrf %>"><input class="form-control form-control-sm" name="password" minlength="8" placeholder="Temporary password" autocomplete="off" required aria-label="Temporary password for <%= v.name %>"><button class="btn btn-sm btn-navy">Set</button></form>
               </details>
+              <% if (staffEmails.has(String(v.email).toLowerCase())) { %><div class="small mb-1"><span class="badge text-bg-dark">Coordinator</span></div>
+              <% } else if (v.password_hash) { %><details class="mb-1"><summary class="small">Make coordinator</summary>
+                <form method="post" action="/admin/volunteers/<%= v.id %>/promote" class="d-flex gap-1 mt-1" data-confirm="Give <%= v.name %> coordinator access?"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="<%= originalUrl %>"><select class="form-select form-select-sm" name="role" aria-label="Access for <%= v.name %>"><option value="coordinator">Coordinator</option><option value="admin">Admin</option></select><button class="btn btn-sm btn-navy">Make</button></form>
+              </details><% } %>
               <form method="post" action="/admin/volunteers/<%= v.id %>/delete" data-confirm="Delete <%= v.name %>'s account and all their assignments?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-outline-danger">Delete</button></form>
             </td>
             <% } %>

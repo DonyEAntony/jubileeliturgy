@@ -541,7 +541,7 @@ function imageType(buf) {
 }
 function deleteMemorialPhotos(memorialId) {
   for (const p of db.prepare('SELECT filename FROM memorial_photos WHERE memorial_id = ?').all(memorialId)) {
-    fs.rm(path.join(PHOTO_DIR, p.filename), { force: true }, () => {});
+    fs.rmSync(path.join(PHOTO_DIR, p.filename), { force: true });
   }
 }
 const UPLOAD_ERRORS = {
@@ -806,7 +806,8 @@ admin.get('/volunteers', (req, res) => {
     (!eventId || v.availEvents.some(e => e.id === eventId)) &&
     (!ministry || v.interests.includes(ministry)) &&
     (!unassigned || !v.n_active));
-  res.render('admin/volunteers', { title: 'Volunteers', vols, filters: { term, kind, eventId, unassigned, ministry }, events: q.events.all(), ministries: signupOptions(null, { publishedOnly: false }).map(o => o.name) });
+  const staffEmails = new Set(db.prepare('SELECT lower(email) AS e FROM users').all().map(r => r.e));
+  res.render('admin/volunteers', { title: 'Volunteers', vols, staffEmails, originalUrl: req.originalUrl, filters: { term, kind, eventId, unassigned, ministry }, events: q.events.all(), ministries: signupOptions(null, { publishedOnly: false }).map(o => o.name) });
 });
 
 admin.get('/volunteers.csv', (req, res) => {
@@ -1007,7 +1008,7 @@ admin.get('/memorials/photos/:id', (req, res) => {
 });
 admin.post('/memorials/photos/:id/delete', requireAdmin, (req, res) => {
   const p = db.prepare('SELECT * FROM memorial_photos WHERE id = ?').get(toInt(req.params.id));
-  if (p) { fs.rm(path.join(PHOTO_DIR, p.filename), { force: true }, () => {}); db.prepare('DELETE FROM memorial_photos WHERE id = ?').run(p.id); flash(req, 'success', 'Photo removed.'); }
+  if (p) { fs.rmSync(path.join(PHOTO_DIR, p.filename), { force: true }); db.prepare('DELETE FROM memorial_photos WHERE id = ?').run(p.id); flash(req, 'success', 'Photo removed.'); }
   res.redirect('/admin/memorials' + (p ? '#m-' + p.memorial_id : ''));
 });
 admin.post('/memorials/:id/assign', (req, res) => {
@@ -1056,7 +1057,9 @@ admin.get('/backup', requireAdmin, async (req, res, next) => {
 
 // Users
 admin.get('/users', requireAdmin, (req, res) => {
-  res.render('admin/users', { title: 'Coordinators', users: db.prepare('SELECT id,name,email,role,created_at FROM users ORDER BY role, name').all() });
+  res.render('admin/users', { title: 'Coordinators', users: db.prepare('SELECT id,name,email,role,created_at FROM users ORDER BY role, name').all(),
+    candidates: db.prepare(`SELECT id, name, email, community FROM volunteers WHERE password_hash IS NOT NULL
+      AND lower(email) NOT IN (SELECT lower(email) FROM users) ORDER BY name COLLATE NOCASE`).all() });
 });
 admin.post('/users', requireAdmin, (req, res) => {
   const name = clean(req.body.name, 120), email = clean(req.body.email, 200), pass = String(req.body.password || '');
@@ -1071,6 +1074,22 @@ admin.post('/users', requireAdmin, (req, res) => {
   }
   res.redirect('/admin/users');
 });
+// Make a volunteer who created an account a coordinator (or admin). They keep their email and password;
+// logging in then opens the coordinator dashboard. Their volunteer sign-up stays in the pool.
+function promoteVolunteer(req, res, back) {
+  const v = db.prepare('SELECT id, name, email, password_hash FROM volunteers WHERE id = ?').get(toInt(req.body.volunteer_id || req.params.id));
+  const role = req.body.role === 'admin' ? 'admin' : 'coordinator';
+  if (!v) flash(req, 'danger', 'Choose a volunteer.');
+  else if (!v.password_hash) flash(req, 'danger', `${v.name} hasn't created an account (they signed up without a password). Add them below with a temporary password instead.`);
+  else if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(v.email)) flash(req, 'danger', `${v.name} is already a coordinator.`);
+  else {
+    db.prepare('INSERT INTO users (name,email,password_hash,role) VALUES (?,?,?,?)').run(v.name, v.email.toLowerCase(), v.password_hash, role);
+    flash(req, 'success', `${v.name} is now ${role === 'admin' ? 'an admin' : 'a coordinator'}. They log in with the same email and password and will land on the Dashboard.`);
+  }
+  res.redirect(back);
+}
+admin.post('/users/promote', requireAdmin, (req, res) => promoteVolunteer(req, res, '/admin/users'));
+admin.post('/volunteers/:id/promote', requireAdmin, (req, res) => promoteVolunteer(req, res, clean(req.body.back, 300).startsWith('/admin/volunteers') ? clean(req.body.back, 300) : '/admin/volunteers'));
 admin.post('/users/:id/delete', requireAdmin, (req, res) => {
   const id = toInt(req.params.id);
   if (id === req.user.id) flash(req, 'danger', "You can't remove your own account.");

@@ -17,8 +17,21 @@
       </tbody>
     </table>
   </div>
+  <div class="card p-4 mb-4" id="promote">
+    <h2 class="h5">Make a volunteer a coordinator</h2>
+    <p class="small muted">For someone who already created an account on the site. They keep their email and password; next time they log in they'll land on the Dashboard. Their volunteer sign-up stays in the pool.</p>
+    <% if (!candidates.length) { %><p class="small mb-0">No volunteer accounts yet. People without an account can be added below with a temporary password.</p><% } else { %>
+    <form method="post" action="/admin/users/promote" class="row g-2 align-items-end">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <div class="col-md-6"><label class="form-label small" for="pv">Volunteer account</label>
+        <select class="form-select" id="pv" name="volunteer_id" required><option value="">Choose…</option><% candidates.forEach(c => { %><option value="<%= c.id %>"><%= c.name %> · <%= c.email %><%= c.community ? ' · ' + c.community : '' %></option><% }) %></select></div>
+      <div class="col-md-3"><label class="form-label small" for="pr">Access</label><select class="form-select" id="pr" name="role"><option value="coordinator">Coordinator</option><option value="admin">Admin</option></select></div>
+      <div class="col-md-3 d-grid"><button class="btn btn-navy">Make coordinator</button></div>
+    </form>
+    <% } %>
+  </div>
   <div class="card p-4">
-    <h2 class="h5">Add a coordinator</h2>
+    <h2 class="h5">Add a coordinator without an account</h2>
     <p class="small muted">Coordinators can edit celebrations and roles and confirm volunteers. Admins can also manage coordinators, site text and deletions.</p>
     <form method="post" action="/admin/users" class="row g-2 align-items-end">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
