@@ -298,7 +298,6 @@ if (!getSetting('adoration_split')) {
       // Benediction servers and a sacristan, if the new celebration doesn't have them yet.
       const has = re => db.prepare('SELECT role FROM slots WHERE event_id = ?').all(ad.id).some(x => re.test(x.role));
       const ins = db.prepare('INSERT INTO slots (event_id, role, description, needed, open_signup, sort, pool, signup_as) VALUES (?,?,?,?,1,?,?,?)');
-      if (!has(/benediction|altar server/i)) ins.run(ad.id, 'Altar server (Benediction)', 'Candles and thurible for exposition and Benediction.', 2, 100, 'general', 'Altar server – Roman Rite');
       if (!has(/sacristan/i)) ins.run(ad.id, 'Sacristan', 'Prepares the monstrance, humeral veil, candles and incense.', 1, 101, 'general', 'Sacristan');
       // Clear Adoration from the Mass.
       db.prepare('UPDATE events SET adoration = NULL, subtitle = CASE WHEN subtitle LIKE \'%doration%\' THEN NULL ELSE subtitle END WHERE id = ?').run(m.id);
@@ -323,6 +322,14 @@ if (!getSetting('external_teams_2')) {
     }
     setSetting('external_teams_2', 1);
   })();
+}
+
+// No server sign-up for Adoration: remove the Benediction server role unless someone is already assigned to it.
+if (!getSetting('adoration_no_servers')) {
+  db.prepare(`DELETE FROM slots WHERE role = 'Altar server (Benediction)'
+    AND event_id IN (SELECT id FROM events WHERE rite = 'Adoration')
+    AND NOT EXISTS (SELECT 1 FROM signups g WHERE g.slot_id = slots.id)`).run();
+  setSetting('adoration_no_servers', 1);
 }
 
 // All liturgies are in Spilman Auditorium. Update celebrations still showing the old placeholder only.
