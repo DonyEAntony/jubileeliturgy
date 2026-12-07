@@ -307,6 +307,24 @@ if (!getSetting('adoration_split')) {
   })();
 }
 
+// Roles handled by separate teams (not signed up for or assigned on this site). Runs once; a coordinator
+// can turn any of them back into a sign-up role under Edit role.
+if (!getSetting('external_teams_2')) {
+  const teams = [
+    [/sound|\bav\b|audio/i, 'On-site logistics & AV team'],
+    [/creativity|decor/i, 'Creativity / Decor team'],
+    [/psalmist|cantor/i, 'Music ministry'],
+    [/master of ceremonies|^mc\b/i, 'Clergy & episcopal ceremonies team'],
+  ];
+  db.transaction(() => {
+    for (const sl of db.prepare("SELECT id, role FROM slots WHERE pool != 'external'").all()) {
+      const t = teams.find(([re]) => re.test(sl.role));
+      if (t) db.prepare("UPDATE slots SET pool = 'external', signup_as = NULL, handled_by = ? WHERE id = ?").run(t[1], sl.id);
+    }
+    setSetting('external_teams_2', 1);
+  })();
+}
+
 // All liturgies are in Spilman Auditorium. Update celebrations still showing the old placeholder only.
 if (!getSetting('location_spilman')) {
   db.prepare("UPDATE events SET location = ? WHERE location = ? OR location IS NULL OR location = ''").run(seed.LOCATION, seed.OLD_LOCATION);

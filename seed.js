@@ -11,9 +11,9 @@ const OLD_LOCATION = 'Ridgecrest Conference Center, NC (room TBD)';
 const R = 'Roman Rite', Q = 'Holy Qurbana';
 const ALTAR_R = `Altar server – ${R}`, ALTAR_Q = `Altar server – ${Q}`;
 const romanMinistries = (bishop) => [
-  { role: 'Master of Ceremonies', signup_as: `Master of Ceremonies – ${R}`, description: 'Coordinates ministers and the sanctuary. Experienced MCs only.', needed: 1 },
+  { role: 'Master of Ceremonies', pool: 'external', handled_by: 'Clergy & episcopal ceremonies team', needed: 1 },
   { role: 'Lector', signup_as: `Lector – ${R}`, pool: 'lector', description: 'Proclaims the First Reading (and Second Reading when prescribed) and the Universal Prayer.', needed: 2 },
-  { role: 'Psalmist / Cantor', description: 'Leads the Responsorial Psalm and sung responses.', needed: 1 },
+  { role: 'Psalmist / Cantor', pool: 'external', handled_by: 'Music ministry', needed: 1 },
   { role: 'Altar server', signup_as: ALTAR_R, description: 'Cross, candles, book.', needed: 4 },
   { role: 'Thurifer', signup_as: ALTAR_R, description: 'Only if incense is used. Experienced servers only.', needed: 1 },
   ...(bishop ? [
@@ -25,8 +25,8 @@ const romanMinistries = (bishop) => [
   { role: 'Gift bearer', description: 'Brings up the bread and wine at the Preparation of the Gifts.', needed: 2 },
   { role: 'Usher / hospitality', pool: 'external', handled_by: 'General volunteers pool', needed: 6 },
   { role: 'Choir / musician', pool: 'external', handled_by: 'Music ministry', needed: 8 },
-  { role: 'Creativity & decor', description: 'Altar surroundings, flowers and space set-up within liturgical norms.', needed: 3 },
-  { role: 'Sound / AV', description: 'Microphones, sound check and livestream support.', needed: 1 },
+  { role: 'Creativity & decor', pool: 'external', handled_by: 'Creativity / Decor team', needed: 3 },
+  { role: 'Sound / AV', pool: 'external', handled_by: 'On-site logistics & AV team', needed: 1 },
 ];
 
 // Eucharistic Adoration & Benediction is its own celebration (rite 'Adoration'), not part of a Mass.
@@ -42,15 +42,15 @@ const adorationEvent = (date, slug, extra = {}) => ({
 });
 
 const qurbana = [
-  { role: 'Master of Ceremonies (Qurbana)', signup_as: `Master of Ceremonies – ${Q}`, description: 'Coordinates ministers and the sanctuary for the Holy Qurbana.', needed: 1 },
+  { role: 'Master of Ceremonies (Qurbana)', pool: 'external', handled_by: 'Clergy & episcopal ceremonies team', needed: 1 },
   { role: 'Lector (Qurbana)', signup_as: `Lector – ${Q}`, pool: 'lector', description: 'Proclaims the readings. Familiarity with the Syro-Malabar order preferred.', needed: 2 },
   { role: 'Altar server (Qurbana)', signup_as: ALTAR_Q, description: 'Experience serving the Holy Qurbana required.', needed: 4 },
   { role: 'Thurifer (Qurbana)', signup_as: ALTAR_Q, description: 'Experienced Qurbana servers only.', needed: 1 },
   { role: 'Sacristan', description: 'Prepares the sanctuary, vessels and vestments with the Syro-Malabar clergy.', needed: 2 },
   { role: 'Choir / musician', pool: 'external', handled_by: 'Music ministry', needed: 8 },
   { role: 'Usher / hospitality', pool: 'external', handled_by: 'General volunteers pool', needed: 6 },
-  { role: 'Creativity & decor', description: 'Sanctuary decor appropriate to the rite.', needed: 3 },
-  { role: 'Sound / AV', description: 'Microphones, sound check and livestream support.', needed: 1 },
+  { role: 'Creativity & decor', pool: 'external', handled_by: 'Creativity / Decor team', needed: 3 },
+  { role: 'Sound / AV', pool: 'external', handled_by: 'On-site logistics & AV team', needed: 1 },
 ];
 
 // Descriptions shown on the sign-up forms for options that cover several roles.

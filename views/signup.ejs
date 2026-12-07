@@ -43,7 +43,14 @@
         </div>
       <% }) %>
       <% if (externalTeams.length) { %>
-        <p class="small muted mt-3 mb-0"><% externalTeams.forEach((t, i) => { %><%= i ? ' ' : '' %><strong><%= t.roles.split(',').join(' and ') %></strong> are arranged by the <%= t.team %>.<% }) %> Please contact them directly to help there.</p>
+        <div class="small muted mt-3 mb-0">
+          <div class="mb-1">These are arranged by other teams, not through this form:</div>
+          <ul class="mb-0">
+            <% externalTeams.forEach(t => { const roles = [...new Set(t.roles.split(',').map(r => r.replace(/\s*\(Qurbana\)$/, '')))]; %>
+              <li><strong><%= t.team %></strong>: <%= roles.join(', ') %></li>
+            <% }) %>
+          </ul>
+        </div>
       <% } %>
     </div>
 
