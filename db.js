@@ -324,12 +324,19 @@ if (!getSetting('external_teams_2')) {
   })();
 }
 
-// No server sign-up for Adoration: remove the Benediction server role unless someone is already assigned to it.
-if (!getSetting('adoration_no_servers')) {
-  db.prepare(`DELETE FROM slots WHERE role = 'Altar server (Benediction)'
-    AND event_id IN (SELECT id FROM events WHERE rite = 'Adoration')
-    AND NOT EXISTS (SELECT 1 FROM signups g WHERE g.slot_id = slots.id)`).run();
-  setSetting('adoration_no_servers', 1);
+// Adoration: servers for Benediction are signed up for (as Roman Rite altar servers); the prayer team and
+// music are handled by other teams. Restores the server role where an earlier version removed it.
+if (!getSetting('adoration_roles_2')) {
+  db.transaction(() => {
+    for (const ev of db.prepare("SELECT id FROM events WHERE rite = 'Adoration'").all()) {
+      if (!db.prepare("SELECT 1 FROM slots WHERE event_id = ? AND role = 'Altar server (Benediction)'").get(ev.id))
+        db.prepare(`INSERT INTO slots (event_id, role, description, needed, open_signup, sort, pool, signup_as)
+          VALUES (?, 'Altar server (Benediction)', 'Candles and thurible for exposition and Benediction.', 2, 1, 50, 'general', 'Altar server – Roman Rite')`).run(ev.id);
+      db.prepare("UPDATE slots SET pool = 'external', signup_as = NULL, handled_by = 'Adoration & Confessions team' WHERE event_id = ? AND role = 'Adoration prayer team'").run(ev.id);
+      db.prepare("UPDATE slots SET pool = 'external', signup_as = NULL, handled_by = 'Music ministry' WHERE event_id = ? AND role = 'Adoration music'").run(ev.id);
+    }
+    setSetting('adoration_roles_2', 1);
+  })();
 }
 
 // All liturgies are in Spilman Auditorium. Update celebrations still showing the old placeholder only.

@@ -31,8 +31,9 @@ const romanMinistries = (bishop) => [
 
 // Eucharistic Adoration & Benediction is its own celebration (rite 'Adoration'), not part of a Mass.
 const adoration = [
-  { role: 'Adoration prayer team', description: 'Leads prayer and silence during Eucharistic Adoration (the ordained minister exposes and reposes).', needed: 4 },
-  { role: 'Adoration music', description: 'Music ministry for Adoration.', needed: 3 },
+  { role: 'Adoration prayer team', pool: 'external', handled_by: 'Adoration & Confessions team', needed: 4 },
+  { role: 'Adoration music', pool: 'external', handled_by: 'Music ministry', needed: 3 },
+  { role: 'Altar server (Benediction)', signup_as: ALTAR_R, description: 'Candles and thurible for exposition and Benediction.', needed: 2 },
   { role: 'Sacristan', description: 'Prepares the monstrance, humeral veil, candles and incense.', needed: 1 },
 ];
 const adorationEvent = (date, slug, extra = {}) => ({
