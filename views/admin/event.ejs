@@ -51,8 +51,7 @@
             <% }) %>
           </div>
         <% }) %>
-        <% const missing = ['Principal celebrant', 'Homilist'].filter(role => !ev.clergy.some(a => a.role === role && a.status !== 'declined')); %>
-        <% if (missing.length) { %><div class="small mt-2" style="color:var(--wait)">Still needed: <%= missing.join(', ') %></div><% } %>
+        <% if (ev.missingClergy.length) { %><div class="small mt-2" style="color:var(--wait)">Still needed: <%= ev.missingClergy.join(', ') %></div><% } %>
 
         <form method="post" action="/admin/events/<%= ev.id %>/clergy" class="row g-2 align-items-end mt-2 bg-light rounded p-2 mx-0">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -65,7 +64,7 @@
             </select></div>
           <div class="col-md-4"><label class="form-label small mb-1" for="cl-role">Role</label>
             <select class="form-select form-select-sm" id="cl-role" name="role" required>
-              <% CLERGY_ROLES.forEach(r => { %><option value="<%= r.role %>"><%= r.role %><%= r.ranks.length < 3 ? ' (' + r.ranks.join('/') + ')' : '' %></option><% }) %>
+              <% CLERGY_ROLES.filter(r => r.for.includes(ev.kind)).forEach(r => { %><option value="<%= r.role %>"><%= r.role %><%= r.ranks.length < 3 ? ' (' + r.ranks.join('/') + ')' : '' %></option><% }) %>
             </select></div>
           <div class="col-md-3"><label class="form-label small mb-1" for="cl-status">Status</label>
             <select class="form-select form-select-sm" id="cl-status" name="status"><option value="pending">Invited</option><option value="confirmed">Confirmed</option></select></div>
@@ -193,18 +192,17 @@
           <% field('start_time', 'Start time') %>
           <% field('location', 'Room / location', { col: 'col-12' }) %>
           <div class="col-md-6"><label class="form-label small" for="f-rite">Rite</label>
-            <select class="form-select" id="f-rite" name="rite"><% ['Roman', 'Syro-Malabar', 'Other'].forEach(r => { %><option <%= ev.rite === r ? 'selected' : '' %>><%= r %></option><% }) %></select></div>
+            <select class="form-select" id="f-rite" name="rite"><% [['Roman', 'Roman Rite Mass'], ['Syro-Malabar', 'Syro-Malabar Holy Qurbana'], ['Adoration', 'Eucharistic Adoration & Benediction'], ['Other', 'Other']].forEach(([r, l]) => { %><option value="<%= r %>" <%= ev.rite === r ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
           <div class="col-md-6"><label class="form-label small" for="f-color">Liturgical color</label>
             <select class="form-select" id="f-color" name="color"><% ['', 'White', 'Red', 'Green', 'Violet', 'Rose', 'Gold', 'Black'].forEach(c => { %><option value="<%= c %>" <%= (ev.color || '') === c ? 'selected' : '' %>><%= c || '—' %></option><% }) %></select></div>
           <% field('liturgical_day', 'Liturgical day', { col: 'col-12' }) %>
-          <% field('celebrant', 'Principal celebrant (plan text; an assigned celebrant replaces it on the site)', { col: 'col-12' }) %>
+          <% field('celebrant', ev.kind === 'adoration' ? 'Exposition / Benediction (plan text; an assigned minister replaces it)' : 'Principal celebrant (plan text; an assigned celebrant replaces it on the site)', { col: 'col-12' }) %>
           <% field('homilist', 'Homilist (plan text; an assigned homilist replaces it)', { col: 'col-12' }) %>
           <% field('concelebrants', 'Concelebrants', { col: 'col-12' }) %>
           <% field('deacons', 'Deacon(s)') %>
           <% field('mc', 'Master of ceremonies') %>
           <% field('readings', 'Readings', { col: 'col-12', area: true }) %>
           <% field('rehearsal', 'Rehearsal (time and place)', { col: 'col-12' }) %>
-          <% field('adoration', 'Eucharistic Adoration', { col: 'col-12', area: true }) %>
           <% field('notes', 'Public notes', { col: 'col-12', area: true, rows: 3 }) %>
           <% field('plan_url', 'Planning form link (https://…, coordinators only)', { col: 'col-12' }) %>
           <% if (ev.plan_url) { %><div class="col-12 small"><a href="<%= ev.plan_url %>" target="_blank" rel="noopener">Open planning form ↗</a></div><% } %>

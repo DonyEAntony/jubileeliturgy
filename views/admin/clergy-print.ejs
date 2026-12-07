@@ -9,7 +9,7 @@
   <% events.forEach(e => { %>
     <section class="mb-4" style="break-inside:avoid">
       <h2 class="h5 mb-0"><%= e.title %></h2>
-      <div class="muted small mb-2"><%= fmtDate(e.event_date) %> · <%= e.start_time || 'TBD' %> · <%= e.rite === 'Roman' ? 'Roman Rite' : e.rite %></div>
+      <div class="muted small mb-2"><%= fmtDate(e.event_date) %> · <%= e.start_time || 'TBD' %> · <%= riteName(e.rite) %></div>
       <table class="table table-sm table-bordered small mb-0">
         <tbody>
         <% e.clergyRoles.forEach(r => { const people = r.people.filter(p => p.status !== 'declined'); %>

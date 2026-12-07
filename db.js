@@ -267,6 +267,46 @@ if (!getSetting('clergy_seeded')) {
   })();
 }
 
+// ---- Eucharistic Adoration & Benediction becomes its own celebration (not part of a Mass) ----
+// Moves Adoration roles (with their volunteers) and Adoration clergy assignments off each Mass onto a new
+// Adoration celebration the same day, and clears the Mass's Adoration text. Runs once.
+if (!getSetting('adoration_split')) {
+  db.transaction(() => {
+    const masses = db.prepare("SELECT * FROM events WHERE rite != 'Adoration' ORDER BY event_date, sort").all();
+    const maxSort = () => db.prepare('SELECT COALESCE(MAX(sort), 0) AS m FROM events').get().m;
+    for (const m of masses) {
+      const adSlots = db.prepare("SELECT * FROM slots WHERE event_id = ? AND (lower(role) LIKE '%adoration%' OR lower(COALESCE(signup_as,'')) LIKE '%adoration%')").all(m.id);
+      const adClergy = db.prepare("SELECT * FROM clergy_assignments WHERE event_id = ? AND role IN ('Adoration lead', 'Exposition / Benediction')").all(m.id);
+      const mentions = /adoration/i.test(m.adoration || '') || /adoration/i.test(m.subtitle || '');
+      if (!adSlots.length && !adClergy.length && !mentions) continue;
+      let slug = m.event_date.slice(5).replace('-', '') + '-adoration';
+      const named = { '2026-12-30': 'dec-30-adoration', '2026-12-31': 'dec-31-adoration', '2027-01-01': 'jan-1-adoration' }[m.event_date];
+      if (named) slug = named;
+      let ad = db.prepare('SELECT * FROM events WHERE slug = ?').get(slug);
+      if (!ad) {
+        const subtitle = /anointing/i.test(m.subtitle || '') ? 'With anointing prayer and call to action (details TBD)' : null;
+        const notes = (m.adoration || '').replace(/\s*·\s*Time and place TBD\s*$/i, '').replace(/^Leads:/, 'Adoration leads:').replace(/\s·\s/g, '. ') || null;
+        const id = db.prepare(`INSERT INTO events (slug, title, subtitle, event_date, start_time, location, rite, color, notes, sort, published)
+          VALUES (?, 'Eucharistic Adoration & Benediction', ?, ?, 'TBD', ?, 'Adoration', 'White', ?, ?, ?)`)
+          .run(slug, subtitle, m.event_date, m.location, notes ? notes + (notes.endsWith('.') ? '' : '.') : null, m.sort + 0.5, m.published).lastInsertRowid;
+        ad = db.prepare('SELECT * FROM events WHERE id = ?').get(id);
+      }
+      // Move Adoration roles (their sign-ups move with them) and Adoration clergy.
+      for (const sl of adSlots) db.prepare('UPDATE slots SET event_id = ? WHERE id = ?').run(ad.id, sl.id);
+      for (const a of adClergy) db.prepare('UPDATE OR IGNORE clergy_assignments SET event_id = ? WHERE id = ?').run(ad.id, a.id);
+      db.prepare('DELETE FROM clergy_assignments WHERE event_id = ? AND role IN (\'Adoration lead\', \'Exposition / Benediction\')').run(m.id); // duplicates left behind
+      // Benediction servers and a sacristan, if the new celebration doesn't have them yet.
+      const has = re => db.prepare('SELECT role FROM slots WHERE event_id = ?').all(ad.id).some(x => re.test(x.role));
+      const ins = db.prepare('INSERT INTO slots (event_id, role, description, needed, open_signup, sort, pool, signup_as) VALUES (?,?,?,?,1,?,?,?)');
+      if (!has(/benediction|altar server/i)) ins.run(ad.id, 'Altar server (Benediction)', 'Candles and thurible for exposition and Benediction.', 2, 100, 'general', 'Altar server – Roman Rite');
+      if (!has(/sacristan/i)) ins.run(ad.id, 'Sacristan', 'Prepares the monstrance, humeral veil, candles and incense.', 1, 101, 'general', 'Sacristan');
+      // Clear Adoration from the Mass.
+      db.prepare('UPDATE events SET adoration = NULL, subtitle = CASE WHEN subtitle LIKE \'%doration%\' THEN NULL ELSE subtitle END WHERE id = ?').run(m.id);
+    }
+    setSetting('adoration_split', 1);
+  })();
+}
+
 // All liturgies are in Spilman Auditorium. Update celebrations still showing the old placeholder only.
 if (!getSetting('location_spilman')) {
   db.prepare("UPDATE events SET location = ? WHERE location = ? OR location IS NULL OR location = ''").run(seed.LOCATION, seed.OLD_LOCATION);

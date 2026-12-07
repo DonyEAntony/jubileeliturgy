@@ -23,12 +23,17 @@
         <div class="card event-card p-4">
           <div class="d-flex justify-content-between align-items-start mb-2">
             <span class="date"><%= fmtShort(ev.event_date) %><%= ev.start_time && ev.start_time !== 'TBD' ? ' · ' + ev.start_time : '' %></span>
-            <span class="rite-badge"><%= ev.rite === 'Roman' ? 'Roman Rite' : ev.rite %></span>
+            <span class="rite-badge"><%= riteName(ev.rite) %></span>
           </div>
           <h3 class="mb-1"><%= ev.title %></h3>
           <% if (ev.liturgical_day) { %><div class="small muted mb-3"><% if (ev.color) { %><span class="lit-dot lit-<%= ev.color.toLowerCase() %>"></span><% } %><%= ev.liturgical_day %></div><% } %>
+          <% if (ev.kind === 'adoration') { %>
+          <div class="small mb-1"><strong>Exposition &amp; Benediction:</strong> <%= ev.celebrantShown || 'TBD' %></div>
+          <div class="small mb-3"><strong>Leads:</strong> <%= ev.leadsShown || 'TBD' %></div>
+          <% } else { %>
           <div class="small mb-1"><strong>Celebrant:</strong> <%= ev.celebrantShown || 'TBD' %></div>
           <div class="small mb-3"><strong>Homilist:</strong> <%= ev.homilistShown || 'TBD' %></div>
+          <% } %>
           <div class="mt-auto">
             <%- include('partials/fill', { needed: ev.totals.needed, confirmed: ev.totals.confirmed, pending: ev.totals.pending }) %>
             <div class="small muted mt-2"><strong class="text-dark"><%= ev.totals.open %></strong> of <%= ev.totals.needed %> places still to fill</div>

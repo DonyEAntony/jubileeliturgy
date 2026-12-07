@@ -29,10 +29,17 @@ const romanMinistries = (bishop) => [
   { role: 'Sound / AV', description: 'Microphones, sound check and livestream support.', needed: 1 },
 ];
 
+// Eucharistic Adoration & Benediction is its own celebration (rite 'Adoration'), not part of a Mass.
 const adoration = [
   { role: 'Adoration prayer team', description: 'Leads prayer and silence during Eucharistic Adoration (the ordained minister exposes and reposes).', needed: 4 },
   { role: 'Adoration music', description: 'Music ministry for Adoration.', needed: 3 },
+  { role: 'Altar server (Benediction)', signup_as: ALTAR_R, description: 'Candles and thurible for exposition and Benediction.', needed: 2 },
+  { role: 'Sacristan', description: 'Prepares the monstrance, humeral veil, candles and incense.', needed: 1 },
 ];
+const adorationEvent = (date, slug, extra = {}) => ({
+  slug, title: 'Eucharistic Adoration & Benediction', subtitle: null, event_date: date, start_time: 'TBD', location: LOCATION,
+  rite: 'Adoration', liturgical_day: null, color: 'White', celebrant: null, homilist: null, readings: null, slots: adoration, ...extra,
+});
 
 const qurbana = [
   { role: 'Master of Ceremonies (Qurbana)', signup_as: `Master of Ceremonies – ${Q}`, description: 'Coordinates ministers and the sanctuary for the Holy Qurbana.', needed: 1 },
@@ -76,14 +83,15 @@ const clergyAssignments = [
   { event: 'dec-29-opening-mass', clergy: 'pulickal', role: 'Homilist' },
   { event: 'dec-30-mass', clergy: 'fernandes', role: 'Principal celebrant' },
   { event: 'dec-30-mass', clergy: 'fernandes', role: 'Homilist' },
-  { event: 'dec-30-mass', clergy: 'dony', role: 'Adoration lead' },
-  { event: 'dec-30-mass', clergy: 'lobo', role: 'Adoration lead' },
-  { event: 'dec-30-mass', clergy: 'terrance', role: 'Exposition / Benediction' },
+  { event: 'dec-30-adoration', clergy: 'dony', role: 'Adoration lead' },
+  { event: 'dec-30-adoration', clergy: 'lobo', role: 'Adoration lead' },
+  { event: 'dec-30-adoration', clergy: 'terrance', role: 'Exposition / Benediction' },
   { event: 'dec-31-holy-qurbana', clergy: 'jacob', role: 'Principal celebrant' },
   { event: 'dec-31-holy-qurbana', clergy: 'delacy', role: 'Homilist' },
 ];
 
 module.exports = {
+  adorationSlots: adoration,
   LOCATION,
   OLD_LOCATION,
   clergy,
@@ -116,7 +124,7 @@ module.exports = {
     {
       slug: 'dec-30-mass',
       title: 'Roman Rite Mass',
-      subtitle: 'Followed by Eucharistic Adoration',
+      subtitle: null,
       event_date: '2026-12-30',
       start_time: 'TBD',
       location: LOCATION,
@@ -126,13 +134,12 @@ module.exports = {
       celebrant: 'Bishop Earl Fernandes',
       homilist: 'Bishop Earl Fernandes',
       readings: '1 John 2:12-17 · Psalm 96:7-8a, 8b-9, 10 · Luke 2:36-40 (Lectionary 203)',
-      adoration: 'Leads: Deacon Dony and Fr. Simon Lobo · Exposition: Fr. Terrance · Time and place TBD',
-      slots: [...romanMinistries(true), ...adoration],
+      slots: romanMinistries(true),
     },
     {
       slug: 'dec-31-holy-qurbana',
       title: 'Syro-Malabar Holy Qurbana',
-      subtitle: 'Followed by Eucharistic Adoration',
+      subtitle: null,
       event_date: '2026-12-31',
       start_time: 'TBD',
       location: LOCATION,
@@ -142,14 +149,13 @@ module.exports = {
       celebrant: 'Fr. Mathew Jacob',
       homilist: 'Fr. Stephen DeLacy (ADOP)',
       readings: 'To be provided by the Syro-Malabar clergy',
-      adoration: 'Leads: Jesus Youth of America leader (Sunil N. / Sindhu) and Raiju Varghese · Exposition: Fr. Rajeev / Fr. Kevin · Time and place TBD',
       notes: 'Rite-specific requirements coordinated with the Syro-Malabar clergy.',
-      slots: [...qurbana, ...adoration],
+      slots: qurbana,
     },
     {
       slug: 'jan-1-mary-mother-of-god',
       title: 'Solemnity of Mary, the Holy Mother of God',
-      subtitle: 'Adoration / anointing prayer to follow (details TBD)',
+      subtitle: null,
       event_date: '2027-01-01',
       start_time: 'TBD',
       location: LOCATION,
@@ -160,8 +166,11 @@ module.exports = {
       homilist: 'TBD',
       readings: 'Numbers 6:22-27 · Psalm 67:2-3, 5, 6, 8 · Galatians 4:4-7 · Luke 2:16-21 (Lectionary 18)',
       notes: 'Proper texts of the Solemnity. Gloria and Creed.',
-      slots: [...romanMinistries(true), ...adoration],
+      slots: romanMinistries(true),
     },
+    adorationEvent('2026-12-30', 'dec-30-adoration', { notes: 'Adoration leads: Deacon Dony and Fr. Simon Lobo. Exposition: Fr. Terrance.' }),
+    adorationEvent('2026-12-31', 'dec-31-adoration', { notes: 'Adoration leads: Jesus Youth of America leader (Sunil N. / Sindhu) and Raiju Varghese. Exposition: Fr. Rajeev or Fr. Kevin.' }),
+    adorationEvent('2027-01-01', 'jan-1-adoration', { subtitle: 'With anointing prayer and call to action (details TBD)' }),
     {
       slug: 'jan-2-travelers-mass',
       title: 'Travelers Mass',

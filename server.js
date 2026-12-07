@@ -73,6 +73,7 @@ app.use((req, res, next) => {
   res.locals.fmtDate = fmtDate;
   res.locals.fmtShort = fmtShort;
   res.locals.textBlock = textBlock;
+  res.locals.riteName = r => ({ Roman: 'Roman Rite', 'Syro-Malabar': 'Syro-Malabar', Adoration: 'Eucharistic Adoration' }[r] || r);
   next();
 });
 
@@ -159,15 +160,18 @@ app.use((req, res, next) => {
 
 // ---------- Clergy helpers ----------
 // Which ranks may take which role. Deacons may preach; only bishops/priests celebrate, concelebrate or hear confessions.
+// 'for' = which celebrations the role applies to: Masses / Qurbana ('mass') or Eucharistic Adoration ('adoration').
 const CLERGY_ROLES = [
-  { role: 'Principal celebrant', ranks: ['bishop', 'priest'], single: true },
-  { role: 'Homilist', ranks: ['bishop', 'priest', 'deacon'], single: true },
-  { role: 'Concelebrant', ranks: ['bishop', 'priest'] },
-  { role: 'Deacon', ranks: ['deacon'] },
-  { role: 'Confessor', ranks: ['bishop', 'priest'] },
-  { role: 'Exposition / Benediction', ranks: ['bishop', 'priest', 'deacon'] },
-  { role: 'Adoration lead', ranks: ['bishop', 'priest', 'deacon'] },
+  { role: 'Principal celebrant', ranks: ['bishop', 'priest'], single: true, for: ['mass'] },
+  { role: 'Homilist', ranks: ['bishop', 'priest', 'deacon'], single: true, for: ['mass'] },
+  { role: 'Concelebrant', ranks: ['bishop', 'priest'], for: ['mass'] },
+  { role: 'Exposition / Benediction', ranks: ['bishop', 'priest', 'deacon'], single: true, for: ['adoration'] },
+  { role: 'Adoration lead', ranks: ['bishop', 'priest', 'deacon'], for: ['adoration'] },
+  { role: 'Deacon', ranks: ['deacon'], for: ['mass', 'adoration'] },
+  { role: 'Confessor', ranks: ['bishop', 'priest'], for: ['mass', 'adoration'] },
 ];
+const eventKind = ev => (ev.rite === 'Adoration' ? 'adoration' : 'mass');
+const REQUIRED_CLERGY = { mass: ['Principal celebrant', 'Homilist'], adoration: ['Exposition / Benediction'] };
 const RANK_LABEL = { bishop: 'Bishop', priest: 'Priest', deacon: 'Deacon' };
 const clergyName = c => [c.title, c.name].filter(Boolean).join(' ');
 const clergyForEvent = db.prepare(`SELECT a.*, c.title, c.name, c.rank, c.rite, c.phone, c.email, c.suitability
@@ -178,14 +182,18 @@ function withClergy(ev) {
   const active = all.filter(a => a.status !== 'declined');
   const by = role => active.filter(a => a.role === role).map(a => a.display + (a.status === 'pending' ? ' (invited)' : ''));
   const pub = role => active.filter(a => a.role === role).map(a => a.display).join(', ');
+  const kind = eventKind(ev);
   return {
-    ...ev, clergy: all,
-    clergyRoles: CLERGY_ROLES.map(r => ({ ...r, people: all.filter(a => a.role === r.role) })),
-    celebrantShown: pub('Principal celebrant') || ev.celebrant,
-    homilistShown: pub('Homilist') || ev.homilist,
+    ...ev, clergy: all, kind,
+    clergyRoles: CLERGY_ROLES.filter(r => r.for.includes(kind) || all.some(a => a.role === r.role)).map(r => ({ ...r, people: all.filter(a => a.role === r.role) })),
+    missingClergy: REQUIRED_CLERGY[kind].filter(role => !active.some(a => a.role === role)),
+    // For Adoration the "celebrant" shown is the minister of exposition and Benediction.
+    celebrantShown: pub(kind === 'adoration' ? 'Exposition / Benediction' : 'Principal celebrant') || ev.celebrant,
+    homilistShown: kind === 'adoration' ? null : (pub('Homilist') || ev.homilist),
     concelebrantsShown: pub('Concelebrant') || ev.concelebrants,
     deaconsShown: pub('Deacon') || ev.deacons,
-    celebrantAdmin: by('Principal celebrant').join(', '), homilistAdmin: by('Homilist').join(', '),
+    celebrantAdmin: by(kind === 'adoration' ? 'Exposition / Benediction' : 'Principal celebrant').join(', '), homilistAdmin: by('Homilist').join(', '),
+    leadsShown: pub('Adoration lead'),
   };
 }
 
@@ -302,7 +310,7 @@ const KINDS = {
 };
 // Sign-up options for a pool ('general' = common form, 'lector' = lector form), in order of first appearance.
 // Several roles can share one option (e.g. Thurifer and Mitre bearer are signed up for as "Altar server – Roman Rite").
-const RITE_LABEL = { Roman: 'Roman Rite', 'Syro-Malabar': 'Holy Qurbana (Syro-Malabar)' };
+const RITE_LABEL = { Roman: 'Roman Rite', 'Syro-Malabar': 'Holy Qurbana (Syro-Malabar)', Adoration: 'Eucharistic Adoration & Benediction' };
 function signupOptions(pool, { publishedOnly = true } = {}) {
   const rows = db.prepare(`SELECT s.signup_as AS name, s.description, s.pool, e.rite FROM slots s JOIN events e ON e.id = s.event_id
     WHERE ${publishedOnly ? 'e.published = 1 AND ' : ''}s.pool != 'external' AND s.signup_as IS NOT NULL ${pool ? 'AND s.pool = @pool' : ''}
@@ -313,7 +321,9 @@ function signupOptions(pool, { publishedOnly = true } = {}) {
     seen.get(r.name).rites.add(r.rite);
   }
   return [...seen.values()].map(o => {
-    const rites = [...o.rites];
+    let rites = [...o.rites];
+    // A Mass option that is also used at Adoration (e.g. altar servers for Benediction) stays under its Mass rite.
+    if (rites.length > 1 && rites.includes('Adoration')) rites = rites.filter(r => r !== 'Adoration');
     return { ...o, rites, riteLabel: rites.length === 1 ? (RITE_LABEL[rites[0]] || rites[0]) : 'All celebrations' };
   });
 }
@@ -801,6 +811,7 @@ admin.post('/events/:id/clergy', (req, res) => {
   const c = db.prepare('SELECT * FROM clergy WHERE id = ?').get(toInt(req.body.clergy_id));
   const def = CLERGY_ROLES.find(r => r.role === req.body.role);
   if (!c || !def) { flash(req, 'danger', 'Choose a member of the clergy and a role.'); return res.redirect(back); }
+  if (!def.for.includes(eventKind(ev))) { flash(req, 'danger', `${def.role} isn't a role at ${eventKind(ev) === 'adoration' ? 'Eucharistic Adoration' : 'Mass'}.`); return res.redirect(back); }
   if (!def.ranks.includes(c.rank)) {
     flash(req, 'danger', `${clergyName(c)} is a ${RANK_LABEL[c.rank].toLowerCase()}; ${def.role} needs a ${def.ranks.map(r => RANK_LABEL[r].toLowerCase()).join(' or ')}.`);
     return res.redirect(back);

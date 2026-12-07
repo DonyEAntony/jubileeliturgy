@@ -18,7 +18,7 @@
       <div class="card p-3 p-md-4 mb-4">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
           <div>
-            <div class="section-title"><%= fmtShort(ev.event_date) %> · <%= ev.rite === 'Roman' ? 'Roman Rite' : ev.rite %><%= ev.published ? '' : ' · DRAFT' %></div>
+            <div class="section-title"><%= fmtShort(ev.event_date) %> · <%= riteName(ev.rite) %><%= ev.published ? '' : ' · DRAFT' %></div>
             <h2 class="h4 mb-0"><%= ev.title %></h2>
           </div>
           <div class="d-flex gap-2">
@@ -27,7 +27,7 @@
             <a class="btn btn-sm btn-navy" href="/admin/events/<%= ev.id %>">Manage</a>
           </div>
         </div>
-        <div class="small muted mb-3">Celebrant: <% if (ev.celebrantAdmin) { %><%= ev.celebrantAdmin %><% } else { %><span style="color:var(--wait)">not assigned</span><% } %> · Homilist: <% if (ev.homilistAdmin) { %><%= ev.homilistAdmin %><% } else { %><span style="color:var(--wait)">not assigned</span><% } %> · <%= ev.start_time || 'TBD' %> · <a href="/admin/events/<%= ev.id %>#clergy">clergy</a></div>
+        <div class="small muted mb-3"><%= ev.kind === 'adoration' ? 'Exposition & Benediction' : 'Celebrant' %>: <% if (ev.celebrantAdmin) { %><%= ev.celebrantAdmin %><% } else { %><span style="color:var(--wait)">not assigned</span><% } %> <% if (ev.kind !== 'adoration') { %>· Homilist: <% if (ev.homilistAdmin) { %><%= ev.homilistAdmin %><% } else { %><span style="color:var(--wait)">not assigned</span><% } %><% } %> · <%= ev.start_time || 'TBD' %> · <a href="/admin/events/<%= ev.id %>#clergy">clergy</a></div>
         <div class="table-responsive">
           <table class="table table-sm table-roster mb-0">
             <thead class="small muted"><tr><th>Role</th><th class="text-end">Need</th><th class="text-end">Conf.</th><th class="text-end" title="Assigned, awaiting reply">Asgd.</th><th class="text-end">Open</th><th style="width:28%"></th></tr></thead>
@@ -56,7 +56,7 @@
           <input type="hidden" name="_csrf" value="<%= csrf %>">
           <div class="col-md-5"><label class="form-label small" for="nt">Title</label><input class="form-control" id="nt" name="title" placeholder="e.g. Penance service" required></div>
           <div class="col-md-3"><label class="form-label small" for="nd">Date</label><input class="form-control" id="nd" type="date" name="event_date" value="2026-12-29" min="2026-12-29" max="2027-01-02" required></div>
-          <div class="col-md-2"><label class="form-label small" for="nr">Rite</label><select class="form-select" id="nr" name="rite"><option>Roman</option><option>Syro-Malabar</option><option>Other</option></select></div>
+          <div class="col-md-2"><label class="form-label small" for="nr">Rite</label><select class="form-select" id="nr" name="rite"><option value="Roman">Roman Rite Mass</option><option value="Syro-Malabar">Holy Qurbana</option><option value="Adoration">Eucharistic Adoration</option><option value="Other">Other</option></select></div>
           <div class="col-md-2"><button class="btn btn-outline-secondary w-100">Create draft</button></div>
         </form>
       </div>

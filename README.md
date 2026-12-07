@@ -36,7 +36,9 @@ Stack: Node.js 22.13+ (uses the built-in `node:sqlite`, so there are no native a
 - Delete celebrations or volunteers
 - Download a full database backup (`/admin/backup`)
 
-The five celebrations, their roles and starting counts come from `seed.js` (taken from the Master Liturgical Coordination Plan) and load on the first run only. After that, change everything in the dashboard.
+**Eucharistic Adoration & Benediction** is its own celebration (rite "Adoration") on Dec 30, Dec 31 and Jan 1, separate from the Masses. Its clergy roles are Exposition / Benediction, Adoration lead, Deacon and Confessor. Its volunteer roles are Adoration prayer team, Adoration music, servers for Benediction and a sacristan.
+
+The celebrations (five Masses and three Adoration services), their roles and starting counts come from `seed.js` (taken from the Master Liturgical Coordination Plan) and load on the first run only. After that, change everything in the dashboard.
 
 ## Environment variables
 

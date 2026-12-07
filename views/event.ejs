@@ -15,17 +15,16 @@
     <div class="col-lg-5">
       <div class="card p-4">
         <dl class="dl mb-0">
-          <dt>Rite</dt><dd><%= ev.rite === 'Roman' ? 'Roman Rite' : ev.rite %></dd>
+          <dt>Rite</dt><dd><%= riteName(ev.rite) %></dd>
           <% if (ev.liturgical_day) { %><dt>Liturgical day</dt><dd><% if (ev.color) { %><span class="lit-dot lit-<%= ev.color.toLowerCase() %>"></span><% } %><%= ev.liturgical_day %><%= ev.color ? ' · ' + ev.color : '' %></dd><% } %>
           <dt>Time and place</dt><dd><%= ev.start_time || 'TBD' %> · <%= ev.location || 'TBD' %></dd>
-          <dt>Celebrant</dt><dd><%= ev.celebrantShown || 'TBD' %></dd>
-          <dt>Homilist</dt><dd><%= ev.homilistShown || 'TBD' %></dd>
+          <% if (ev.kind === 'adoration') { %><dt>Exposition &amp; Benediction</dt><dd><%= ev.celebrantShown || 'TBD' %></dd><% if (ev.leadsShown) { %><dt>Adoration leads</dt><dd><%= ev.leadsShown %></dd><% } %><% } else { %><dt>Celebrant</dt><dd><%= ev.celebrantShown || 'TBD' %></dd>
+          <dt>Homilist</dt><dd><%= ev.homilistShown || 'TBD' %></dd><% } %>
           <% if (ev.concelebrantsShown) { %><dt>Concelebrants</dt><dd><%= ev.concelebrantsShown %></dd><% } %>
           <% if (ev.deaconsShown) { %><dt>Deacon(s)</dt><dd><%= ev.deaconsShown %></dd><% } %>
           <% if (ev.mc) { %><dt>Master of ceremonies</dt><dd><%= ev.mc %></dd><% } %>
           <% if (ev.readings) { %><dt>Readings</dt><dd><%= ev.readings %></dd><% } %>
           <% if (ev.rehearsal) { %><dt>Rehearsal</dt><dd><%= ev.rehearsal %></dd><% } %>
-          <% if (ev.adoration) { %><dt>Eucharistic Adoration</dt><dd><%= ev.adoration %></dd><% } %>
           <% if (ev.notes) { %><dt>Notes</dt><dd class="mb-0"><%- textBlock(ev.notes) %></dd><% } %>
         </dl>
       </div>
