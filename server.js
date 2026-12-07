@@ -9,6 +9,7 @@ const LocalStrategy = require('passport-local').Strategy;
 const bcrypt = require('bcryptjs');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const formularies = require('./formularies');
 const db = require('./db');
 const seed = require('./seed');
 
@@ -73,6 +74,7 @@ app.use((req, res, next) => {
   res.locals.fmtDate = fmtDate;
   res.locals.fmtShort = fmtShort;
   res.locals.textBlock = textBlock;
+  res.locals.formulary = ev => (ev && ev.rite === 'Roman' ? formularies.describe(ev) : null);
   res.locals.riteName = r => ({ Roman: 'Roman Rite', 'Syro-Malabar': 'Syro-Malabar', Adoration: 'Eucharistic Adoration' }[r] || r);
   next();
 });
@@ -522,7 +524,7 @@ admin.get('/events/:id', (req, res) => {
   const full = withClergy(withStats(ev));
   full.slots = candidatesFor(ev, full.slots.map(s => ({ ...s, signups: q.slotSignups.all(s.id) })));
   const clergyList = db.prepare('SELECT * FROM clergy ORDER BY CASE rank WHEN \'bishop\' THEN 0 WHEN \'priest\' THEN 1 ELSE 2 END, name COLLATE NOCASE').all();
-  res.render('admin/event', { title: ev.title, ev: full, clergyList, CLERGY_ROLES, RANK_LABEL, clergyName, optionNames: signupOptions(null, { publishedOnly: false }).map(o => o.name) });
+  res.render('admin/event', { title: ev.title, ev: full, formularies, guidance: formularies.guidance(full), clergyList, CLERGY_ROLES, RANK_LABEL, clergyName, optionNames: signupOptions(null, { publishedOnly: false }).map(o => o.name) });
 });
 
 admin.post('/slots/:id/assign', (req, res) => {
@@ -540,12 +542,16 @@ admin.post('/slots/:id/assign', (req, res) => {
   res.redirect(`/admin/events/${s.event_id}#slot-${s.id}`);
 });
 
-const EVENT_FIELDS = ['title', 'subtitle', 'event_date', 'start_time', 'location', 'rite', 'liturgical_day', 'color', 'celebrant', 'homilist', 'concelebrants', 'deacons', 'mc', 'readings', 'rehearsal', 'adoration', 'notes', 'plan_url'];
+const EVENT_FIELDS = ['title', 'subtitle', 'event_date', 'start_time', 'location', 'rite', 'liturgical_day', 'color', 'celebrant', 'homilist', 'concelebrants', 'deacons', 'mc', 'readings', 'rehearsal', 'adoration', 'notes', 'plan_url', 'formulary', 'formulary_status', 'formulary_note'];
 function eventFromBody(b) {
   const o = {};
   for (const f of EVENT_FIELDS) o[f] = clean(b[f], f === 'notes' ? 3000 : 600);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(o.event_date)) o.event_date = '2026-12-29';
   if (o.plan_url && !/^https:\/\//.test(o.plan_url)) o.plan_url = '';
+  // Formulary: a listed Mass, or free text when "Other" is chosen; only for Roman Rite Masses.
+  if (b.formulary === '__other') o.formulary = clean(b.formulary_other, 200);
+  if (o.rite !== 'Roman' || !o.formulary || o.formulary === formularies.PROPER) { o.formulary = null; o.formulary_status = null; o.formulary_note = o.rite === 'Roman' ? o.formulary_note : ''; }
+  else if (!formularies.STATUSES.includes(o.formulary_status)) o.formulary_status = 'Proposed';
   o.published = req_published(b);
   return o;
 }

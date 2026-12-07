@@ -196,6 +196,25 @@
           <div class="col-md-6"><label class="form-label small" for="f-color">Liturgical color</label>
             <select class="form-select" id="f-color" name="color"><% ['', 'White', 'Red', 'Green', 'Violet', 'Rose', 'Gold', 'Black'].forEach(c => { %><option value="<%= c %>" <%= (ev.color || '') === c ? 'selected' : '' %>><%= c || '—' %></option><% }) %></select></div>
           <% field('liturgical_day', 'Liturgical day', { col: 'col-12' }) %>
+          <% if (ev.rite === 'Roman') { const known = !ev.formulary || formularies.info(ev.formulary).group !== 'Other'; %>
+          <div class="col-12 mt-2" id="formulary"><div class="p-3 rounded" style="background:#f7f4ec">
+            <label class="form-label small fw-semibold" for="f-formulary">Mass formulary</label>
+            <select class="form-select" id="f-formulary" name="formulary">
+              <option value="<%= formularies.PROPER %>" <%= !ev.formulary ? 'selected' : '' %>>Proper of the day</option>
+              <% formularies.FORMULARIES.forEach(g => { %><optgroup label="<%= g.group === 'Votive Masses' ? g.group : 'Various Needs · ' + g.group %>"><% g.items.forEach(([t, l]) => { %><option value="<%= t %>" <%= ev.formulary === t ? 'selected' : '' %>><%= t %><%= l ? ' (Lect. ' + l + ')' : '' %></option><% }) %></optgroup><% }) %>
+              <option value="__other" <%= known ? '' : 'selected' %>>Other (type below)</option>
+            </select>
+            <input class="form-control form-control-sm mt-2" name="formulary_other" maxlength="200" placeholder="If Other: Missal title" value="<%= known ? '' : ev.formulary %>">
+            <div class="row g-2 mt-1">
+              <div class="col-md-6"><label class="form-label small" for="f-fstatus">Approval</label>
+                <select class="form-select form-select-sm" id="f-fstatus" name="formulary_status"><% formularies.STATUSES.forEach(st => { %><option <%= (ev.formulary_status || 'Proposed') === st ? 'selected' : '' %>><%= st %></option><% }) %></select></div>
+              <div class="col-md-6"><label class="form-label small" for="f-fnote">Formulary note (public)</label>
+                <input class="form-control form-control-sm" id="f-fnote" name="formulary_note" maxlength="600" value="<%= ev.formulary_note || '' %>"></div>
+            </div>
+            <% if (guidance) { %><div class="small mt-2 <%= guidance.level === 'no' ? 'text-danger' : '' %>"><strong><%= guidance.level === 'no' ? 'Not permitted on this day.' : guidance.level === 'bishop' ? "Bishop's permission needed." : 'Allowed with reason.' %></strong> <%= guidance.text %></div><% } %>
+            <div class="small muted mt-1">When you choose a Mass other than the proper, update <em>Readings</em> below with the readings chosen from the Lectionary numbers shown, so lectors see what they'll proclaim.</div>
+          </div></div>
+          <% } %>
           <% field('celebrant', ev.kind === 'adoration' ? 'Exposition / Benediction (plan text; an assigned minister replaces it)' : 'Principal celebrant (plan text; an assigned celebrant replaces it on the site)', { col: 'col-12' }) %>
           <% field('homilist', 'Homilist (plan text; an assigned homilist replaces it)', { col: 'col-12' }) %>
           <% field('concelebrants', 'Concelebrants', { col: 'col-12' }) %>

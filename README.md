@@ -74,3 +74,7 @@ ADMIN_EMAIL=you@example.org ADMIN_PASSWORD=choose-a-long-one npm start
 - Sign-ups never show volunteers' names publicly; the public pages show counts only.
 - The site sends no email. Coordinators contact volunteers from the dashboard (email links) or the CSV export.
 - Security: Helmet with a CSP, CSRF tokens on every form, bcrypt-hashed passwords, rate-limited login and sign-up, a honeypot field against spam bots, escaped output, and CSV export guarded against spreadsheet formula injection.
+
+## Mass formulary (Masses for Various Needs and Occasions)
+
+Each Roman Rite Mass has a **Mass formulary** setting on its admin page: *Proper of the day*, a Mass for Various Needs and Occasions or Votive Mass from the Roman Missal (with its Lectionary Vol. IV numbers), or *Other*. Each choice also gets an approval status (Proposed, Needs bishop's permission, Approved, Not permitted) and an optional public note. The admin page gives guidance for the liturgical day (GIRM 374–376): solemnities are not permitted, the Christmas Octave needs the diocesan bishop's permission, and Christmas weekdays and obligatory memorials are at the celebrant's judgment. The chosen Mass shows on the celebration page, the lector and sign-up forms, the dashboard and the run sheet. Update *Readings* once the readings are chosen.

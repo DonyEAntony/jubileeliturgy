@@ -65,6 +65,7 @@
                 <label class="form-check-label" for="a-<%= ev.id %>"><strong><%= fmtShort(ev.event_date) %></strong> · <%= ev.title %></label>
               </div>
               <div class="small muted ms-4"><%= riteName(ev.rite) %><%= ev.start_time && ev.start_time !== 'TBD' ? ' · ' + ev.start_time : '' %></div>
+              <% { const fm = formulary(ev); if (fm) { %><div class="small ms-4"><%= fm.title %><%= fm.status === 'Approved' ? '' : ' (' + fm.status.toLowerCase() + ')' %></div><% } } %>
             </div>
           </div>
         <% }) %>

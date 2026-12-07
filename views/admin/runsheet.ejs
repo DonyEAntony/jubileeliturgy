@@ -13,6 +13,7 @@
       <div class="col-md-6">
         <div><strong>Rite:</strong> <%= riteName(ev.rite) %></div>
         <div><strong>Liturgical day:</strong> <%= ev.liturgical_day || '' %><%= ev.color ? ' (' + ev.color + ')' : '' %></div>
+        <% if (ev.rite === 'Roman') { const fm = formulary(ev); %><div><strong>Mass:</strong> <%= fm ? fm.title + (fm.lect ? ' (Lect. ' + fm.lect + ')' : '') + ' · ' + fm.status : 'Proper of the day' %></div><% } %>
         <div><strong><%= ev.kind === 'adoration' ? 'Exposition & Benediction' : 'Celebrant' %>:</strong> <%= ev.celebrantAdmin || ev.celebrant || 'TBD' %></div>
         <% if (ev.kind !== 'adoration') { %><div><strong>Homilist:</strong> <%= ev.homilistAdmin || ev.homilist || 'TBD' %></div><% } %>
         <% if (ev.concelebrantsShown) { %><div><strong>Concelebrants:</strong> <%= ev.concelebrantsShown %></div><% } %>

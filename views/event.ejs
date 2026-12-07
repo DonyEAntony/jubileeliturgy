@@ -17,6 +17,7 @@
         <dl class="dl mb-0">
           <dt>Rite</dt><dd><%= riteName(ev.rite) %></dd>
           <% if (ev.liturgical_day) { %><dt>Liturgical day</dt><dd><% if (ev.color) { %><span class="lit-dot lit-<%= ev.color.toLowerCase() %>"></span><% } %><%= ev.liturgical_day %><%= ev.color ? ' · ' + ev.color : '' %></dd><% } %>
+          <% const fm = formulary(ev); if (ev.rite === 'Roman') { %><dt>Mass</dt><dd><% if (fm) { %><strong><%= fm.title %></strong><br><span class="small muted"><%= fm.kind %><%= fm.lect ? ' · Lectionary ' + fm.lect : '' %></span> <span class="badge <%= fm.status === 'Approved' ? 'text-bg-success' : fm.status === 'Not permitted' ? 'text-bg-danger' : 'text-bg-warning' %>"><%= fm.status %></span><% } else { %>Proper of the day<% } %><% if (ev.formulary_note) { %><div class="small muted mt-1"><%= ev.formulary_note %></div><% } %></dd><% } %>
           <dt>Time and place</dt><dd><%= ev.start_time || 'TBD' %> · <%= ev.location || 'TBD' %></dd>
           <% if (ev.kind === 'adoration') { %><dt>Exposition &amp; Benediction</dt><dd><%= ev.celebrantShown || 'TBD' %></dd><% if (ev.leadsShown) { %><dt>Adoration leads</dt><dd><%= ev.leadsShown %></dd><% } %><% } else { %><dt>Celebrant</dt><dd><%= ev.celebrantShown || 'TBD' %></dd>
           <dt>Homilist</dt><dd><%= ev.homilistShown || 'TBD' %></dd><% } %>

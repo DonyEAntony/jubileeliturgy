@@ -97,6 +97,12 @@ module.exports = {
   clergy,
   clergyAssignments,
   groupDescriptions,
+  formularyProposals: [
+    { slug: 'dec-29-opening-mass', formulary: 'In Thanksgiving to God (For Giving Thanks to God)', status: "Needs bishop's permission",
+      note: 'Thanksgiving for 25 years of Jesus Youth. Readings to be chosen from Lectionary 943–947; the proper readings of the day are listed until then.' },
+    { slug: 'dec-30-mass', formulary: 'For Promoting Harmony (To Foster Harmony)', status: "Needs bishop's permission",
+      note: 'Readings to be chosen from Lectionary 953–956; the proper readings of the day are listed until then.' },
+  ],
   settings: {
     site_title: 'UPSTREAM Liturgy',
     site_tagline: 'Jesus Youth USA 25th Jubilee Conference · December 29, 2026 – January 2, 2027 · Ridgecrest Conference Center, NC',

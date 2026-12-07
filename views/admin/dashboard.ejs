@@ -20,6 +20,7 @@
           <div>
             <div class="section-title"><%= fmtShort(ev.event_date) %> · <%= riteName(ev.rite) %><%= ev.published ? '' : ' · DRAFT' %></div>
             <h2 class="h4 mb-0"><%= ev.title %></h2>
+            <% { const fm = formulary(ev); if (fm) { %><div class="small"><span class="muted">Mass:</span> <%= fm.title %> <span class="badge <%= fm.status === 'Approved' ? 'text-bg-success' : fm.status === 'Not permitted' ? 'text-bg-danger' : 'text-bg-warning' %>"><%= fm.status %></span></div><% } } %>
           </div>
           <div class="d-flex gap-2">
             <a class="btn btn-sm btn-outline-secondary" href="/admin/events/<%= ev.id %>#clergy">Assign clergy</a>

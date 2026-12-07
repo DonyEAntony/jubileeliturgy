@@ -345,6 +345,22 @@ if (!getSetting('location_spilman')) {
   setSetting('location_spilman', 1);
 }
 
+// Per-Mass formulary: proper of the day, or a Mass for Various Needs and Occasions / Votive Mass.
+if (!hasColumn('events', 'formulary')) db.exec('ALTER TABLE events ADD COLUMN formulary TEXT');
+if (!hasColumn('events', 'formulary_status')) db.exec('ALTER TABLE events ADD COLUMN formulary_status TEXT');
+if (!hasColumn('events', 'formulary_note')) db.exec('ALTER TABLE events ADD COLUMN formulary_note TEXT');
+// Day 0 and Day 1 proposals from the liturgy coordinator (only where nothing was chosen yet).
+if (!getSetting('formulary_seed')) {
+  db.transaction(() => {
+    for (const f of seed.formularyProposals) {
+      const r = db.prepare("UPDATE events SET formulary = ?, formulary_status = ?, formulary_note = ? WHERE slug = ? AND (formulary IS NULL OR formulary = '')")
+        .run(f.formulary, f.status, f.note, f.slug);
+      if (r.changes) db.prepare('UPDATE events SET notes = NULL WHERE slug = ? AND notes = ?').run(f.slug, 'Proper texts of the day unless otherwise approved.');
+    }
+    setSetting('formulary_seed', 1);
+  })();
+}
+
 const setDefault = db.prepare('INSERT OR IGNORE INTO settings (key,value) VALUES (?,?)');
 for (const [k, v] of Object.entries(seed.settings)) setDefault.run(k, v);
 
