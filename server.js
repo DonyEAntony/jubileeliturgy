@@ -735,7 +735,7 @@ admin.get('/clergy', (req, res) => {
     FROM clergy c ${rank ? 'WHERE c.rank = @rank' : ''} ORDER BY ${clergyOrder}`).all(rank ? { rank } : {})
     .map(c => ({ ...c, assignments: (c.asg || '').split('\n').filter(Boolean).map(x => { const [date, title, role, status] = x.split('|'); return { date, title, role, status }; }).sort((a, b) => a.date.localeCompare(b.date)) }));
   const counts = db.prepare("SELECT rank, COUNT(*) AS n FROM clergy GROUP BY rank").all().reduce((o, r) => ({ ...o, [r.rank]: r.n }), {});
-  res.render('admin/clergy', { title: 'Clergy', rows, rank, counts, RANK_LABEL, clergyName });
+  res.render('admin/clergy', { title: 'Clergy', rows, rank, counts, RANK_LABEL, clergyName, events: q.events.all().map(withClergy) });
 });
 
 admin.post('/clergy', (req, res) => {

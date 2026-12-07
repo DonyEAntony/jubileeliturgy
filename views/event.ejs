@@ -5,6 +5,7 @@
     <div class="tagline mt-2"><%= fmtDate(ev.event_date) %><%= ev.start_time ? ' · ' + ev.start_time : '' %></div>
     <h1 class="mb-1"><%= ev.title %></h1>
     <% if (ev.subtitle) { %><p class="lead mb-0"><%= ev.subtitle %></p><% } %>
+    <% if (user) { %><div class="mt-3 no-print"><a class="btn btn-sm btn-light" href="/admin/events/<%= ev.id %>#clergy">Assign clergy</a> <a class="btn btn-sm btn-outline-light" href="/admin/events/<%= ev.id %>">Manage this celebration</a></div><% } %>
     <% if (!ev.published) { %><span class="badge bg-warning text-dark mt-2">Draft: only coordinators can see this</span><% } %>
   </div>
 </section>
