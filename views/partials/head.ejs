@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title ? title + ' · ' : '' %><%= settings.site_title %></title>
+  <meta name="theme-color" content="#03355b">
   <meta name="description" content="<%= settings.site_tagline %>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,7 +16,7 @@
 <body>
 <header class="site-head no-print">
   <nav class="container d-flex flex-wrap align-items-center justify-content-between py-2 gap-2">
-    <a class="brand" href="/"><span class="cross">✠</span><%= settings.site_title %></a>
+    <a class="brand" href="/"><img src="/static/logo-25.png" alt="Jesus Youth 25 – Come Alive!"><span><%= settings.site_title %><small>Jesus Youth USA · 25th Jubilee</small></span></a>
     <div class="d-flex flex-wrap align-items-center gap-1">
       <a class="nav-link <%= path === '/' ? 'active' : '' %>" href="/">Celebrations</a>
       <a class="nav-link <%= path === '/resources' ? 'active' : '' %>" href="/resources">Resources</a>
@@ -34,7 +35,7 @@
     </div>
   </nav>
   <% if (user && path.startsWith('/admin')) { %>
-  <div style="background:rgba(0,0,0,.18)">
+  <div class="admin-bar">
     <div class="container d-flex flex-wrap gap-1 py-1 small">
       <a class="nav-link <%= path === '/admin' || path === '/admin/' ? 'active' : '' %>" href="/admin">Overview</a>
       <a class="nav-link <%= path.startsWith('/admin/volunteers') ? 'active' : '' %>" href="/admin/volunteers">Volunteers</a>

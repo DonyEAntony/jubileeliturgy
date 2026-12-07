@@ -1,20 +1,24 @@
 <%- include('partials/head') %>
 <section class="hero">
-  <div class="container">
+  <div class="container"><div class="row align-items-center g-4"><div class="col-lg-8">
     <div class="tagline mb-2"><%= settings.site_tagline %></div>
     <h1 class="mb-3">Liturgy at UPSTREAM</h1>
     <div class="lead mb-4"><%- textBlock(settings.home_intro) %></div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
     <a class="btn btn-gold btn-lg" href="/signup">Sign up to serve</a>
-    <a class="btn btn-outline-light btn-lg ms-2" href="/lectors">Sign up as a lector</a>
-    <a class="btn btn-link text-white-50 ms-1" href="/resources">What to expect</a>
+    <a class="btn btn-outline-light btn-lg" href="/lectors">Sign up as a lector</a>
+    <a class="btn btn-link text-white-50" href="/resources">What to expect</a>
+    </div>
     <div class="mt-3 small"><a class="text-white-50" href="/remember">Submit a name to be remembered at Mass →</a></div>
   </div>
+  <div class="col-lg-4 d-none d-lg-flex justify-content-end"><div class="hero-logo"><img src="/static/logo-full.png" alt="Jesus Youth 25th Jubilee – Come Alive! A missionary movement at the service of the Church"></div></div>
+  </div></div>
 </section>
 
 <main class="container mt-5">
   <div class="d-flex flex-wrap justify-content-between align-items-end mb-3 gap-2">
     <h2 class="h3 mb-0">Celebrations</h2>
-    <div class="legend"><span><i style="background:var(--ok)"></i>Confirmed</span><span><i style="background:#e0b357"></i>Assigned</span><span><i style="background:#ece9e1"></i>Open</span></div>
+    <div class="legend"><span><i style="background:var(--ok)"></i>Confirmed</span><span><i style="background:#e0b357"></i>Assigned</span><span><i style="background:#e4ebf0"></i>Open</span></div>
   </div>
   <div class="row g-4">
     <% events.forEach(ev => { %>

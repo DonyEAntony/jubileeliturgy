@@ -197,7 +197,7 @@
             <select class="form-select" id="f-color" name="color"><% ['', 'White', 'Red', 'Green', 'Violet', 'Rose', 'Gold', 'Black'].forEach(c => { %><option value="<%= c %>" <%= (ev.color || '') === c ? 'selected' : '' %>><%= c || '—' %></option><% }) %></select></div>
           <% field('liturgical_day', 'Liturgical day', { col: 'col-12' }) %>
           <% if (ev.rite === 'Roman') { const known = !ev.formulary || formularies.info(ev.formulary).group !== 'Other'; %>
-          <div class="col-12 mt-2" id="formulary"><div class="p-3 rounded" style="background:#f7f4ec">
+          <div class="col-12 mt-2" id="formulary"><div class="p-3 rounded" style="background:var(--sky-soft)">
             <label class="form-label small fw-semibold" for="f-formulary">Mass formulary</label>
             <select class="form-select" id="f-formulary" name="formulary">
               <option value="<%= formularies.PROPER %>" <%= !ev.formulary ? 'selected' : '' %>>Proper of the day</option>
