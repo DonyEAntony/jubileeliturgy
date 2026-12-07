@@ -31,6 +31,10 @@
           <div class="small muted mb-2">Died <%= fmtDate(m.date_of_death) %><%= m.community ? ' · ' + m.community : '' %></div>
           <div class="small"><strong>Involvement in Jesus Youth:</strong> <%= m.involvement %></div>
           <div class="small mt-2"><%- textBlock(m.biography) %></div>
+          <% if (m.photos.length) { %><div class="d-flex flex-wrap gap-2 my-2"><% m.photos.forEach(ph => { %>
+            <div class="text-center"><a href="/admin/memorials/photos/<%= ph.id %>" target="_blank" rel="noopener"><img src="/admin/memorials/photos/<%= ph.id %>" alt="Photo of <%= m.name %>" class="rounded border" style="height:110px;width:auto;max-width:180px;object-fit:cover" loading="lazy"></a>
+              <div class="small"><a href="/admin/memorials/photos/<%= ph.id %>?download=1">Download</a><% if (user.role === 'admin') { %> · <form method="post" action="/admin/memorials/photos/<%= ph.id %>/delete" class="d-inline" data-confirm="Remove this photo?"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-link btn-sm p-0 text-danger align-baseline">Remove</button></form><% } %></div></div>
+          <% }) %></div><% } %>
           <div class="small muted">Submitted by <%= m.submitter_name || 'unknown' %><%= m.relationship ? ' (' + m.relationship + ')' : '' %><% if (m.submitter_email) { %> · <a href="mailto:<%= m.submitter_email %>"><%= m.submitter_email %></a><% } %><% if (m.submitter_phone) { %> · <%= m.submitter_phone %><% } %><% if (!m.volunteer_id) { %> <span class="badge text-bg-light">no account</span><% } %></div>
         </div>
         <div class="col-lg-4">

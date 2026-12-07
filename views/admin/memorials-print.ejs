@@ -21,6 +21,7 @@
           <% if (withBios) { %>
             <div class="small"><em><%= m.involvement %></em></div>
             <div class="small"><%- textBlock(m.biography) %></div>
+            <% if (m.photos.length) { %><div class="d-flex flex-wrap gap-2 mt-1"><% m.photos.forEach(ph => { %><img src="/admin/memorials/photos/<%= ph.id %>" alt="Photo of <%= m.name %>" style="height:120px;width:auto;max-width:200px;object-fit:cover" class="rounded border"><% }) %></div><% } %>
           <% } %>
         </div>
       <% }) %>

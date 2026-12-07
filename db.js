@@ -346,6 +346,15 @@ if (!getSetting('location_spilman')) {
 }
 
 if (!hasColumn('memorials', 'submitter_phone')) db.exec('ALTER TABLE memorials ADD COLUMN submitter_phone TEXT');
+db.exec(`CREATE TABLE IF NOT EXISTS memorial_photos (
+  id INTEGER PRIMARY KEY,
+  memorial_id INTEGER NOT NULL REFERENCES memorials(id) ON DELETE CASCADE,
+  filename TEXT NOT NULL,              -- random name in the photo folder next to the database
+  mime TEXT NOT NULL,
+  bytes INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_memorial_photos_m ON memorial_photos(memorial_id);`);
 // Per-Mass formulary: proper of the day, or a Mass for Various Needs and Occasions / Votive Mass.
 if (!hasColumn('events', 'formulary')) db.exec('ALTER TABLE events ADD COLUMN formulary TEXT');
 if (!hasColumn('events', 'formulary_status')) db.exec('ALTER TABLE events ADD COLUMN formulary_status TEXT');

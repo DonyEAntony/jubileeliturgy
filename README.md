@@ -78,3 +78,11 @@ ADMIN_EMAIL=you@example.org ADMIN_PASSWORD=choose-a-long-one npm start
 ## Mass formulary (Masses for Various Needs and Occasions)
 
 Each Roman Rite Mass has a **Mass formulary** setting on its admin page: *Proper of the day*, a Mass for Various Needs and Occasions or Votive Mass from the Roman Missal (with its Lectionary Vol. IV numbers), or *Other*. Each choice also gets an approval status (Proposed, Needs bishop's permission, Approved, Not permitted) and an optional public note. The admin page gives guidance for the liturgical day (GIRM 374–376): solemnities are not permitted, the Christmas Octave needs the diocesan bishop's permission, and Christmas weekdays and obligatory memorials are at the celebrant's judgment. The chosen Mass shows on the celebration page, the lector and sign-up forms, the dashboard and the run sheet. Update *Readings* once the readings are chosen.
+
+## Sign-up without accounts, and assignment lookup
+
+The lector and servers forms, and the In memoriam form, are open to everyone; an account is optional. Without an account, people give their email; a second sign-up with the same email adds to the first (it never removes choices). `/assignments` finds assignments by last name (exact last word of the name, ignoring case and accents) and shows names, roles and celebrations only, never contact details. Accepting or declining needs the email used to sign up. Creating an account later with the same email attaches to the earlier sign-up.
+
+## Memorial photos
+
+The In memoriam form takes up to 3 photos (JPEG, PNG or WebP, 8 MB each; the browser shrinks large photos first). They are stored in `memorial-photos/` next to the database (outside the app folder, so deploys keep them) and are visible only to coordinators, on the In memoriam page and the print view. **The Backup button saves the database only**: copy the `memorial-photos` folder separately (Hostinger File Manager) to keep the photos.

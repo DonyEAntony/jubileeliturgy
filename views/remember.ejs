@@ -8,7 +8,7 @@
     <div class="alert alert-danger"><ul class="mb-0"><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div>
   <% } %>
 
-  <form method="post" action="/remember" class="card p-4" novalidate>
+  <form method="post" action="/remember" class="card p-4" enctype="multipart/form-data" novalidate>
     <input type="hidden" name="_csrf" value="<%= csrf %>">
     <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
     <div class="row g-3">
@@ -25,6 +25,12 @@
         <textarea class="form-control" id="biography" name="biography" rows="5" maxlength="2500" placeholder="A few sentences about their life and faith." required><%= form.biography || '' %></textarea>
         <div class="form-text">A short paragraph is enough. It may be read aloud or printed for the celebrant.</div>
       </div>
+      <div class="col-12">
+        <label class="form-label" for="photos">Photos (optional, up to 3)</label>
+        <input class="form-control" id="photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple data-photos="3">
+        <div class="form-text">JPEG, PNG or WebP. Large photos are shrunk automatically before sending. Only the liturgy team sees them; they may be used in a remembrance slideshow or display at the conference.</div>
+        <div class="small text-danger mt-1" data-photos-msg></div>
+      </div>
       <div class="col-12"><hr class="my-1"><div class="section-title mt-2">About you</div>
         <% if (submitter) { %><div class="small muted mt-1">Submitting as <strong><%= submitter.sname %></strong> (<%= submitter.semail %>).</div><% } %>
       </div>
@@ -34,7 +40,7 @@
       <div class="col-md-4"><label class="form-label" for="submitter_phone">Your mobile</label><input class="form-control" id="submitter_phone" name="submitter_phone" type="tel" maxlength="40" autocomplete="tel" value="<%= form.submitter_phone || '' %>"></div>
       <div class="col-12 form-text mt-0">Only the liturgy team sees your details, in case they have a question about the name.</div>
       <% } %>
-      <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="permission" name="permission" value="1" required><label class="form-check-label" for="permission">I'm sharing this with the family's blessing, and the liturgy team may read this name and biography at the conference. *</label></div></div>
+      <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="permission" name="permission" value="1" required><label class="form-check-label" for="permission">I'm sharing this with the family's blessing, and the liturgy team may read this name and biography, and show any photos, at the conference. *</label></div></div>
     </div>
     <div class="d-flex justify-content-between align-items-center mt-4">
       <% if (volunteer) { %><a class="small" href="/me#memorials">Names I've submitted</a><% } else { %><span></span><% } %>

@@ -10,6 +10,8 @@ const bcrypt = require('bcryptjs');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const formularies = require('./formularies');
+const fs = require('fs');
+const multer = require('multer');
 const db = require('./db');
 const seed = require('./seed');
 
@@ -67,6 +69,7 @@ app.use((req, res, next) => {
   if (!req.session.csrf) req.session.csrf = crypto.randomBytes(24).toString('hex');
   res.locals.csrf = req.session.csrf;
   res.locals.user = req.user || null;
+  res.locals.volunteer = null; // filled in by the volunteer session middleware below
   res.locals.flash = req.session.flash || null;
   delete req.session.flash;
   res.locals.settings = getSettings();
@@ -79,13 +82,17 @@ app.use((req, res, next) => {
   next();
 });
 
+const MULTIPART_ROUTES = new Set(['/remember']);
+const csrfOk = req => {
+  const sent = String((req.body && req.body._csrf) || '');
+  return sent.length === req.session.csrf.length && crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(req.session.csrf));
+};
+const csrfFail = res => res.status(403).render('error', { title: 'Session expired', message: 'Your form expired. Please go back, reload the page and try again.' });
 app.use((req, res, next) => {
   if (req.method !== 'POST') return next();
-  const sent = req.body && req.body._csrf;
-  if (!sent || sent.length !== req.session.csrf.length ||
-      !crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(req.session.csrf))) {
-    return res.status(403).render('error', { title: 'Session expired', message: 'Your form expired. Please go back, reload the page and try again.' });
-  }
+  // File uploads are parsed in their own route, which checks the token right after parsing.
+  if (req.is('multipart/form-data') && MULTIPART_ROUTES.has(req.path)) return next();
+  if (!csrfOk(req)) return csrfFail(res);
   next();
 });
 
@@ -520,7 +527,33 @@ const submitterFromReq = req => req.volunteer ? { sname: req.volunteer.name, sem
 app.get('/remember', (req, res) => {
   res.render('remember', { title: 'Remembering our departed', form: {}, errors: [], submitter: submitterFromReq(req) });
 });
-app.post('/remember', memorialLimiter, (req, res) => {
+// ----- Memorial photos: up to 3 per name, stored next to the database (not in the app folder, so deploys keep them).
+const PHOTO_DIR = path.join(path.dirname(db.DB_PATH), 'memorial-photos');
+fs.mkdirSync(PHOTO_DIR, { recursive: true });
+const MAX_PHOTOS = 3;
+const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: MAX_PHOTOS, fields: 40, fieldSize: 10 * 1024 } }).array('photos', MAX_PHOTOS);
+// Trust the file's bytes, not its name or the browser's label.
+function imageType(buf) {
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { mime: 'image/jpeg', ext: 'jpg' };
+  if (buf.length > 8 && buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { mime: 'image/png', ext: 'png' };
+  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return { mime: 'image/webp', ext: 'webp' };
+  return null;
+}
+function deleteMemorialPhotos(memorialId) {
+  for (const p of db.prepare('SELECT filename FROM memorial_photos WHERE memorial_id = ?').all(memorialId)) {
+    fs.rm(path.join(PHOTO_DIR, p.filename), { force: true }, () => {});
+  }
+}
+const UPLOAD_ERRORS = {
+  LIMIT_FILE_SIZE: 'Each photo must be under 8 MB.',
+  LIMIT_FILE_COUNT: `Please choose up to ${MAX_PHOTOS} photos.`,
+  LIMIT_UNEXPECTED_FILE: `Please choose up to ${MAX_PHOTOS} photos.`,
+};
+
+app.post('/remember', memorialLimiter, (req, res, next) => photoUpload(req, res, err => {
+  req.body = req.body || {};
+  if (!csrfOk(req)) return csrfFail(res);
+  if (err && !UPLOAD_ERRORS[err.code]) return next(err);
   if (clean(req.body.website)) return res.redirect('/remember');
   const m = memorialFromBody(req.body);
   const known = submitterFromReq(req);
@@ -530,18 +563,33 @@ app.post('/remember', memorialLimiter, (req, res) => {
     if (!s.sname) errors.push('Please enter your name.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.semail)) errors.push('Please enter your email so the liturgy team can reach you with any questions.');
   }
-  if (errors.length) return res.status(400).render('remember', { title: 'Remembering our departed', form: { ...m, submitter_name: s.sname, submitter_email: s.semail, submitter_phone: s.sphone }, errors, submitter: known });
-  db.prepare(`INSERT INTO memorials (volunteer_id, name, date_of_death, community, involvement, biography, relationship, submitter_name, submitter_email, submitter_phone)
+  if (err) errors.push(UPLOAD_ERRORS[err.code]);
+  const files = (req.files || []).filter(f => f.size > 0);
+  const photos = files.map(f => ({ f, t: imageType(f.buffer) }));
+  if (photos.some(p => !p.t)) errors.push('Photos must be JPEG, PNG or WebP images.');
+  if (errors.length) {
+    if (files.length) errors.push('Please choose the photos again; they are not kept when the form has a problem.');
+    return res.status(400).render('remember', { title: 'Remembering our departed', form: { ...m, submitter_name: s.sname, submitter_email: s.semail, submitter_phone: s.sphone }, errors, submitter: known });
+  }
+  const id = db.prepare(`INSERT INTO memorials (volunteer_id, name, date_of_death, community, involvement, biography, relationship, submitter_name, submitter_email, submitter_phone)
     VALUES (@vid, @name, @date_of_death, @community, @involvement, @biography, @relationship, @sname, @semail, @sphone)`)
-    .run({ ...m, ...s, vid: req.volunteer ? req.volunteer.id : null });
+    .run({ ...m, ...s, vid: req.volunteer ? req.volunteer.id : null }).lastInsertRowid;
+  for (const { f, t } of photos) {
+    const filename = `${id}-${crypto.randomBytes(12).toString('hex')}.${t.ext}`;
+    fs.writeFileSync(path.join(PHOTO_DIR, filename), f.buffer);
+    db.prepare('INSERT INTO memorial_photos (memorial_id, filename, mime, bytes) VALUES (?,?,?,?)').run(id, filename, t.mime, f.size);
+  }
+  const withPhotos = photos.length ? ` We received ${photos.length === 1 ? 'the photo' : `${photos.length} photos`}.` : '';
   if (req.volunteer) {
-    flash(req, 'success', `Thank you. ${m.name} will be remembered in prayer. The liturgy team will choose the Mass, and it will show under My assignments.`);
+    flash(req, 'success', `Thank you. ${m.name} will be remembered in prayer.${withPhotos} The liturgy team will choose the Mass, and it will show under My assignments.`);
     return res.redirect('/me#memorials');
   }
-  flash(req, 'success', `Thank you. ${m.name} will be remembered in prayer at the Jubilee. The liturgy team will choose the Mass and may contact you with any questions. You can submit another name below.`);
+  flash(req, 'success', `Thank you. ${m.name} will be remembered in prayer at the Jubilee.${withPhotos} The liturgy team will choose the Mass and may contact you with any questions. You can submit another name below.`);
   res.redirect('/remember');
-});
+}));
 app.post('/me/memorials/:id/delete', requireVolunteer, (req, res) => {
+  const mine = db.prepare('SELECT id FROM memorials WHERE id = ? AND volunteer_id = ?').get(toInt(req.params.id), req.volunteer.id);
+  if (mine) deleteMemorialPhotos(mine.id);
   const r = db.prepare('DELETE FROM memorials WHERE id = ? AND volunteer_id = ?').run(toInt(req.params.id), req.volunteer.id);
   if (r.changes) flash(req, 'success', 'The name has been withdrawn.');
   res.redirect('/me#memorials');
@@ -934,8 +982,10 @@ admin.post('/clergy-assignments/:id/delete', (req, res) => {
 });
 
 // ---------- In memoriam (coordinators) ----------
+const photosFor = db.prepare('SELECT id, mime, bytes FROM memorial_photos WHERE memorial_id = ? ORDER BY id');
 const memorialsQuery = (where = '', params = {}) => db.prepare(`SELECT m.*, e.title AS event_title, e.event_date, e.start_time
-  FROM memorials m LEFT JOIN events e ON e.id = m.event_id ${where} ORDER BY m.name COLLATE NOCASE`).all(params);
+  FROM memorials m LEFT JOIN events e ON e.id = m.event_id ${where} ORDER BY m.name COLLATE NOCASE`).all(params)
+  .map(m => ({ ...m, photos: photosFor.all(m.id) }));
 
 admin.get('/memorials', (req, res) => {
   const f = { event: clean(req.query.event, 12), q: clean(req.query.q, 100).toLowerCase() };
@@ -947,6 +997,19 @@ admin.get('/memorials', (req, res) => {
   res.render('admin/memorials', { title: 'In memoriam', rows, filters: f, events: q.events.all(), counts });
 });
 
+// Photos are only shown to coordinators.
+admin.get('/memorials/photos/:id', (req, res) => {
+  const p = db.prepare('SELECT p.*, m.name FROM memorial_photos p JOIN memorials m ON m.id = p.memorial_id WHERE p.id = ?').get(toInt(req.params.id));
+  if (!p) return res.status(404).send('Not found');
+  res.set({ 'Content-Type': p.mime, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+  if (req.query.download) res.attachment(`${p.name.replace(/[^A-Za-z0-9 _-]+/g, '').trim() || 'photo'}-${p.id}.${p.filename.split('.').pop()}`);
+  res.sendFile(path.join(PHOTO_DIR, p.filename), err => { if (err && !res.headersSent) res.status(404).send('Not found'); });
+});
+admin.post('/memorials/photos/:id/delete', requireAdmin, (req, res) => {
+  const p = db.prepare('SELECT * FROM memorial_photos WHERE id = ?').get(toInt(req.params.id));
+  if (p) { fs.rm(path.join(PHOTO_DIR, p.filename), { force: true }, () => {}); db.prepare('DELETE FROM memorial_photos WHERE id = ?').run(p.id); flash(req, 'success', 'Photo removed.'); }
+  res.redirect('/admin/memorials' + (p ? '#m-' + p.memorial_id : ''));
+});
 admin.post('/memorials/:id/assign', (req, res) => {
   const m = db.prepare('SELECT id, name FROM memorials WHERE id = ?').get(toInt(req.params.id));
   if (m) {
@@ -959,6 +1022,7 @@ admin.post('/memorials/:id/assign', (req, res) => {
 });
 
 admin.post('/memorials/:id/delete', requireAdmin, (req, res) => {
+  deleteMemorialPhotos(toInt(req.params.id));
   db.prepare('DELETE FROM memorials WHERE id = ?').run(toInt(req.params.id));
   flash(req, 'success', 'Name removed.');
   res.redirect('/admin/memorials');
@@ -973,8 +1037,8 @@ admin.get('/memorials/print', (req, res) => {
 });
 
 admin.get('/memorials.csv', (req, res) => {
-  const head = ['Name', 'Date of death', 'Community', 'Involvement in Jesus Youth', 'Biography', 'Remembered at', 'Mass date', 'Submitted by', 'Submitter email', 'Submitter phone', 'Relationship', 'Coordinator note', 'Submitted (UTC)'];
-  const lines = [head.join(',')].concat(memorialsQuery().map(m => [m.name, m.date_of_death, m.community, m.involvement, m.biography, m.event_title || 'Not yet assigned', m.event_date || '', m.submitter_name, m.submitter_email, m.submitter_phone, m.relationship, m.admin_note, m.created_at].map(csvCell).join(',')));
+  const head = ['Name', 'Date of death', 'Community', 'Involvement in Jesus Youth', 'Biography', 'Remembered at', 'Mass date', 'Submitted by', 'Submitter email', 'Submitter phone', 'Relationship', 'Coordinator note', 'Photos', 'Submitted (UTC)'];
+  const lines = [head.join(',')].concat(memorialsQuery().map(m => [m.name, m.date_of_death, m.community, m.involvement, m.biography, m.event_title || 'Not yet assigned', m.event_date || '', m.submitter_name, m.submitter_email, m.submitter_phone, m.relationship, m.admin_note, m.photos.length, m.created_at].map(csvCell).join(',')));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="upstream-in-memoriam.csv"');
   res.send('﻿' + lines.join('\r\n'));
