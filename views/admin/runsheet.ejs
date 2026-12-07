@@ -44,7 +44,7 @@
       <% return; } const rows = Math.max(s.needed, s.signups.length, 1); for (let i = 0; i < rows; i++) { const g = s.signups[i]; %>
         <tr>
           <% if (i === 0) { %><td rowspan="<%= rows %>"><strong><%= s.role %></strong><div class="small muted"><%= s.signups.length %>/<%= s.needed %></div></td><% } %>
-          <td><%= g ? g.name : '' %><% if (g) { %> <span class="small muted">· <%= g.community %></span><% if (g.status === 'pending') { %> <span class="small" style="color:var(--wait)">(awaiting reply)</span><% } %><% } else { %><span class="small text-danger">open</span><% } %></td>
+          <td><%= g ? g.name : '' %><% if (g) { %><% if (g.age) { %> <span class="small">(<%= g.age %><%= g.age < 18 ? ', minor' : '' %>)</span><% } %> <span class="small muted">· <%= g.community %></span><% if (g.status === 'pending') { %> <span class="small" style="color:var(--wait)">(awaiting reply)</span><% } %><% } else { %><span class="small text-danger">open</span><% } %></td>
           <td class="small"><%= g ? g.phone : '' %></td>
           <td class="text-center">☐</td>
         </tr>

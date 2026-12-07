@@ -28,7 +28,7 @@
         <% vols.forEach(v => { %>
           <tr>
             <td>
-              <strong><%= v.name %></strong> <% if (v.m.lector.length) { %><span class="badge text-bg-light">Lector</span><% } %><% if (v.m.general.length) { %> <span class="badge text-bg-light">Common</span><% } %><% if (!v.m.lector.length && !v.m.general.length) { %><span class="badge text-bg-warning">Not signed up yet</span><% } %><% if (!v.password_hash) { %> <span class="badge text-bg-light" title="Signed up before accounts existed">no login</span><% } %><% if (v.willing_to_lead) { %> <span class="badge text-bg-light">will lead</span><% } %>
+              <strong><%= v.name %></strong><% if (v.age) { %> <span class="small">(<%= v.age %>)</span><% } %><% if (v.age && v.age < 18) { %> <span class="badge text-bg-warning">Minor</span><% } %> <% if (v.m.lector.length) { %><span class="badge text-bg-light">Lector</span><% } %><% if (v.m.general.length) { %> <span class="badge text-bg-light">Common</span><% } %><% if (!v.m.lector.length && !v.m.general.length) { %><span class="badge text-bg-warning">Not signed up yet</span><% } %><% if (!v.password_hash) { %> <span class="badge text-bg-light" title="Signed up before accounts existed">no login</span><% } %><% if (v.willing_to_lead) { %> <span class="badge text-bg-light">will lead</span><% } %>
               <div class="muted"><%= v.community %><%= v.state ? ', ' + v.state : '' %></div>
               <div class="muted"><%= v.rite || '' %><%= v.languages ? ' · ' + v.languages : '' %></div>
             </td>

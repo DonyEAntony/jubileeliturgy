@@ -128,7 +128,7 @@
             <% s.signups.forEach(g => { %>
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-top small">
                 <div>
-                  <strong><%= g.name %></strong><% if (g.willing_to_lead) { %> <span class="badge text-bg-light">will lead</span><% } %>
+                  <strong><%= g.name %></strong><% if (g.age) { %> <span class="small">(<%= g.age %>)</span><% } %><% if (g.age && g.age < 18) { %> <span class="badge text-bg-warning">Minor</span><% } %><% if (g.willing_to_lead) { %> <span class="badge text-bg-light">will lead</span><% } %>
                   <div class="muted"><a href="mailto:<%= g.email %>"><%= g.email %></a> · <%= g.phone %> · <%= g.community %><%= g.state ? ', ' + g.state : '' %></div>
                   <% if (g.experience) { %><div class="muted fst-italic"><%= g.experience %></div><% } %>
                   <% if (g.coordinator_note) { %><div>Note: <%= g.coordinator_note %></div><% } %>

@@ -123,6 +123,7 @@ if (!hasColumn('volunteers', 'lector')) {
   db.exec("UPDATE volunteers SET lector = 1, interests = '[]' WHERE kind = 'lector'"); // older versions stored lectors with interests ['Lector']
 }
 if (!hasColumn('volunteers', 'password_hash')) db.exec('ALTER TABLE volunteers ADD COLUMN password_hash TEXT');
+if (!hasColumn('volunteers', 'age')) db.exec('ALTER TABLE volunteers ADD COLUMN age INTEGER');
 if (!hasColumn('volunteers', 'last_login')) db.exec('ALTER TABLE volunteers ADD COLUMN last_login TEXT');
 db.exec('CREATE INDEX IF NOT EXISTS idx_volunteers_email ON volunteers(email)');
 // Sign-up options: several roles can share one option (e.g. Thurifer + Mitre bearer -> "Altar server – Roman Rite").

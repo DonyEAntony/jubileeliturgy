@@ -134,7 +134,7 @@ const q = {
     FROM slots s LEFT JOIN signups g ON g.slot_id = s.id
     WHERE s.event_id = ? GROUP BY s.id ORDER BY s.sort, s.id`),
   slotSignups: db.prepare(`
-    SELECT g.*, v.name, v.email, v.phone, v.community, v.state, v.experience, v.languages, v.willing_to_lead
+    SELECT g.*, v.name, v.age, v.email, v.phone, v.community, v.state, v.experience, v.languages, v.willing_to_lead
     FROM signups g JOIN volunteers v ON v.id = g.volunteer_id
     WHERE g.slot_id = ? ORDER BY CASE g.status WHEN 'confirmed' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, g.created_at`),
   takenForSlot: db.prepare(`SELECT COUNT(*) AS n FROM signups WHERE slot_id = ? AND status IN ('pending','confirmed')`),
@@ -348,7 +348,7 @@ function membership(interests, optionPools = new Map(signupOptions(null, { publi
 const externalTeams = () => db.prepare(`SELECT s.handled_by AS team, GROUP_CONCAT(DISTINCT s.role) AS roles FROM slots s JOIN events e ON e.id = s.event_id
   WHERE e.published = 1 AND s.pool = 'external' GROUP BY s.handled_by ORDER BY s.handled_by`).all();
 
-const PROFILE_FIELDS = ['name', 'phone', 'community', 'state', 'arrival', 'departure', 'rite', 'languages', 'experience', 'accessibility', 'notes'];
+const PROFILE_FIELDS = ['name', 'age', 'phone', 'community', 'state', 'arrival', 'departure', 'rite', 'languages', 'experience', 'accessibility', 'notes'];
 function renderSignup(req, res, kind, extra = {}, status = 200) {
   const v = req.volunteer || {};
   const k = KINDS[kind];
@@ -369,7 +369,7 @@ for (const kind of Object.keys(KINDS)) {
     const v = req.volunteer;
     const email = v ? v.email : clean(b.email, 200).toLowerCase();
     const form = {
-      name: clean(b.name, 120), phone: clean(b.phone, 40), community: clean(b.community, 120), state: clean(b.state, 40),
+      name: clean(b.name, 120), age: toInt(b.age, null), phone: clean(b.phone, 40), community: clean(b.community, 120), state: clean(b.state, 40),
       arrival: clean(b.arrival, 60), departure: clean(b.departure, 60), rite: clean(b.rite, 40), languages: clean(b.languages, 120),
       experience: clean(b.experience, 1500), accessibility: clean(b.accessibility, 500), notes: clean(b.notes, 1000),
     };
@@ -382,6 +382,7 @@ for (const kind of Object.keys(KINDS)) {
     const errors = [];
     if (!form.name) errors.push('Please enter your name.');
     if (!v && !EMAIL_RE.test(email)) errors.push('Please enter a valid email address. You will use it to accept or decline your assignments.');
+    if (!(form.age >= 8 && form.age <= 100)) { errors.push('Please enter your age (8 to 100).'); form.age = null; }
     if (!form.phone) errors.push('Please enter a mobile number so coordinators can reach you on site.');
     if (!form.community) errors.push('Please enter your Jesus Youth community or parish.');
     if (!chosen.length) errors.push(kind === 'lector' ? 'Please choose Roman Rite, Holy Qurbana or both.' : 'Please choose at least one ministry.');
@@ -398,6 +399,7 @@ for (const kind of Object.keys(KINDS)) {
         const interests = [...new Set([...parseList(prev.interests), ...chosen])];
         const avail = [...new Set([...parseList(prev.availability), ...availability])];
         const filled = Object.fromEntries(PROFILE_FIELDS.map(f => [f, prev[f] || form[f] || null]));
+        filled.age = form.age;
         db.prepare(`UPDATE volunteers SET ${PROFILE_FIELDS.map(f => `${f}=@${f}`).join(',')}, willing_to_lead=MAX(willing_to_lead, @willing), availability=@availability,
           interests=@interests, lector=@lector WHERE id = @id`)
           .run({ ...filled, willing, availability: JSON.stringify(avail), interests: JSON.stringify(interests), lector: membership(interests).lector.length ? 1 : 0, id: prev.id });
@@ -627,7 +629,7 @@ admin.get('/', (req, res) => {
 // Everyone in the pool, annotated for one celebration: available? interested in this role? already serving?
 function candidatesFor(ev, slots) {
   const optPools = new Map(signupOptions(null, { publishedOnly: false }).map(o => [o.name, o.pool]));
-  const vols = db.prepare('SELECT id, name, lector, community, state, interests, availability, experience, willing_to_lead FROM volunteers ORDER BY name').all()
+  const vols = db.prepare('SELECT id, name, age, lector, community, state, interests, availability, experience, willing_to_lead FROM volunteers ORDER BY name').all()
     .map(v => { const interests = parseList(v.interests); return { ...v, interests, m: membership(interests, optPools), available: parseList(v.availability).includes(ev.id) }; });
   const serving = {}; // volunteer_id -> [role] at this celebration
   for (const s of slots) for (const g of s.signups) if (g.status !== 'declined') (serving[g.volunteer_id] = serving[g.volunteer_id] || []).push(s.role);
@@ -639,7 +641,7 @@ function candidatesFor(ev, slots) {
       const wants = v.interests.includes(s.signup_as);
       const tier = v.available && inPool && wants ? 0 : v.available && inPool ? 1 : 2;
       const also = serving[v.id] ? ` (already: ${serving[v.id].join(', ')})` : '';
-      return { id: v.id, tier, label: `${v.name} · ${v.community || ''}${v.state ? ', ' + v.state : ''}${also}` };
+      return { id: v.id, tier, label: `${v.name}${v.age ? ` (${v.age}${v.age < 18 ? ', minor' : ''})` : ''} · ${v.community || ''}${v.state ? ', ' + v.state : ''}${also}` };
     });
     return { ...s, candidates: [0, 1, 2].map(t => list.filter(c => c.tier === t)) };
   });
@@ -811,9 +813,9 @@ admin.get('/volunteers', (req, res) => {
 });
 
 admin.get('/volunteers.csv', (req, res) => {
-  const head = ['Pool', 'Name', 'Email', 'Phone', 'Community', 'State', 'Ministries', 'Available for', 'Current assignments', 'Arrival', 'Departure', 'Rite', 'Languages', 'Willing to lead', 'Experience', 'Accessibility', 'Notes', 'Signed up (UTC)'];
+  const head = ['Pool', 'Name', 'Age', 'Email', 'Phone', 'Community', 'State', 'Ministries', 'Available for', 'Current assignments', 'Arrival', 'Departure', 'Rite', 'Languages', 'Willing to lead', 'Experience', 'Accessibility', 'Notes', 'Signed up (UTC)'];
   const lines = [head.join(',')].concat(poolRows().map(v => [
-    [v.m.lector.length ? 'Lector' : '', v.m.general.length ? 'Common' : ''].filter(Boolean).join(' + ') || 'Not signed up yet', v.name, v.email, v.phone, v.community, v.state, v.interests.join('; '),
+    [v.m.lector.length ? 'Lector' : '', v.m.general.length ? 'Common' : ''].filter(Boolean).join(' + ') || 'Not signed up yet', v.name, v.age, v.email, v.phone, v.community, v.state, v.interests.join('; '),
     v.availEvents.map(e => `${e.event_date} ${e.title}`).join('; '), v.roles || '', v.arrival, v.departure, v.rite, v.languages,
     v.willing_to_lead ? 'Yes' : 'No', v.experience, v.accessibility, v.notes, v.created_at,
   ].map(csvCell).join(',')));
@@ -849,12 +851,12 @@ const csvCell = v => {
 };
 admin.get('/export.csv', (req, res) => {
   const rows = db.prepare(`
-    SELECT e.event_date, e.title AS celebration, s.role, g.status, v.name, v.email, v.phone, v.community, v.state,
+    SELECT e.event_date, e.title AS celebration, s.role, g.status, v.name, v.age, v.email, v.phone, v.community, v.state,
       v.arrival, v.departure, v.rite, v.languages, v.willing_to_lead, v.experience, v.accessibility, v.notes, g.coordinator_note, g.created_at AS signed_up
     FROM signups g JOIN slots s ON s.id = g.slot_id JOIN events e ON e.id = s.event_id JOIN volunteers v ON v.id = g.volunteer_id
     ORDER BY e.event_date, e.sort, s.sort, g.status, v.name`).all();
-  const head = ['Date', 'Celebration', 'Role', 'Status', 'Name', 'Email', 'Phone', 'Community', 'State', 'Arrival', 'Departure', 'Rite', 'Languages', 'Willing to lead', 'Experience', 'Accessibility', 'Notes', 'Coordinator note', 'Signed up (UTC)'];
-  const lines = [head.join(',')].concat(rows.map(r => Object.values(r).map((v, i) => csvCell(i === 13 ? (v ? 'Yes' : 'No') : i === 3 ? STATUS_LABEL[v] : v)).join(',')));
+  const head = ['Date', 'Celebration', 'Role', 'Status', 'Name', 'Age', 'Email', 'Phone', 'Community', 'State', 'Arrival', 'Departure', 'Rite', 'Languages', 'Willing to lead', 'Experience', 'Accessibility', 'Notes', 'Coordinator note', 'Signed up (UTC)'];
+  const lines = [head.join(',')].concat(rows.map(r => Object.values(r).map((v, i) => csvCell(i === 14 ? (v ? 'Yes' : 'No') : i === 3 ? STATUS_LABEL[v] : v)).join(',')));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="upstream-liturgy-assignments.csv"');
   res.send('﻿' + lines.join('\r\n'));
