@@ -10,6 +10,7 @@
 
   <form method="post" action="/remember" class="card p-4" novalidate>
     <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
     <div class="row g-3">
       <div class="col-md-8"><label class="form-label" for="name">Full name of the person *</label><input class="form-control" id="name" name="name" value="<%= form.name || '' %>" required></div>
       <div class="col-md-4"><label class="form-label" for="date_of_death">Date of death *</label><input class="form-control" id="date_of_death" name="date_of_death" type="date" value="<%= form.date_of_death || '' %>" max="<%= new Date().toISOString().slice(0, 10) %>" required></div>
@@ -24,10 +25,19 @@
         <textarea class="form-control" id="biography" name="biography" rows="5" maxlength="2500" placeholder="A few sentences about their life and faith." required><%= form.biography || '' %></textarea>
         <div class="form-text">A short paragraph is enough. It may be read aloud or printed for the celebrant.</div>
       </div>
+      <div class="col-12"><hr class="my-1"><div class="section-title mt-2">About you</div>
+        <% if (submitter) { %><div class="small muted mt-1">Submitting as <strong><%= submitter.sname %></strong> (<%= submitter.semail %>).</div><% } %>
+      </div>
+      <% if (!submitter) { %>
+      <div class="col-md-4"><label class="form-label" for="submitter_name">Your name *</label><input class="form-control" id="submitter_name" name="submitter_name" maxlength="120" autocomplete="name" value="<%= form.submitter_name || '' %>" required></div>
+      <div class="col-md-4"><label class="form-label" for="submitter_email">Your email *</label><input class="form-control" id="submitter_email" name="submitter_email" type="email" maxlength="200" autocomplete="email" value="<%= form.submitter_email || '' %>" required></div>
+      <div class="col-md-4"><label class="form-label" for="submitter_phone">Your mobile</label><input class="form-control" id="submitter_phone" name="submitter_phone" type="tel" maxlength="40" autocomplete="tel" value="<%= form.submitter_phone || '' %>"></div>
+      <div class="col-12 form-text mt-0">Only the liturgy team sees your details, in case they have a question about the name.</div>
+      <% } %>
       <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="permission" name="permission" value="1" required><label class="form-check-label" for="permission">I'm sharing this with the family's blessing, and the liturgy team may read this name and biography at the conference. *</label></div></div>
     </div>
     <div class="d-flex justify-content-between align-items-center mt-4">
-      <a class="small" href="/me#memorials">Names I've submitted</a>
+      <% if (volunteer) { %><a class="small" href="/me#memorials">Names I've submitted</a><% } else { %><span></span><% } %>
       <button class="btn btn-gold btn-lg">Submit name</button>
     </div>
   </form>

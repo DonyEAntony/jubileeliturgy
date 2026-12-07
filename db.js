@@ -345,6 +345,7 @@ if (!getSetting('location_spilman')) {
   setSetting('location_spilman', 1);
 }
 
+if (!hasColumn('memorials', 'submitter_phone')) db.exec('ALTER TABLE memorials ADD COLUMN submitter_phone TEXT');
 // Per-Mass formulary: proper of the day, or a Mass for Various Needs and Occasions / Votive Mass.
 if (!hasColumn('events', 'formulary')) db.exec('ALTER TABLE events ADD COLUMN formulary TEXT');
 if (!hasColumn('events', 'formulary_status')) db.exec('ALTER TABLE events ADD COLUMN formulary_status TEXT');

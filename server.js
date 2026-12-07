@@ -449,18 +449,33 @@ function memorialErrors(m, b) {
   return errors;
 }
 
-app.get('/remember', requireVolunteer, (req, res) => {
-  res.render('remember', { title: 'Remembering our departed', form: {}, errors: [] });
+// Open to everyone: no account needed. Logged-in volunteers get their details filled in.
+const memorialLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 30, standardHeaders: true, legacyHeaders: false });
+const submitterFromReq = req => req.volunteer ? { sname: req.volunteer.name, semail: req.volunteer.email, sphone: req.volunteer.phone || '' }
+  : req.user ? { sname: req.user.name, semail: req.user.email, sphone: '' } : null;
+app.get('/remember', (req, res) => {
+  res.render('remember', { title: 'Remembering our departed', form: {}, errors: [], submitter: submitterFromReq(req) });
 });
-app.post('/remember', requireVolunteer, signupLimiter, (req, res) => {
+app.post('/remember', memorialLimiter, (req, res) => {
+  if (clean(req.body.website)) return res.redirect('/remember');
   const m = memorialFromBody(req.body);
+  const known = submitterFromReq(req);
+  const s = known || { sname: clean(req.body.submitter_name, 120), semail: clean(req.body.submitter_email, 200).toLowerCase(), sphone: clean(req.body.submitter_phone, 40) };
   const errors = memorialErrors(m, req.body);
-  if (errors.length) return res.status(400).render('remember', { title: 'Remembering our departed', form: m, errors });
-  db.prepare(`INSERT INTO memorials (volunteer_id, name, date_of_death, community, involvement, biography, relationship, submitter_name, submitter_email)
-    VALUES (@vid, @name, @date_of_death, @community, @involvement, @biography, @relationship, @sname, @semail)`)
-    .run({ ...m, vid: req.volunteer.id, sname: req.volunteer.name, semail: req.volunteer.email });
-  flash(req, 'success', `Thank you. ${m.name} will be remembered in prayer. The liturgy team will choose the Mass, and it will show under My assignments.`);
-  res.redirect('/me#memorials');
+  if (!known) {
+    if (!s.sname) errors.push('Please enter your name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.semail)) errors.push('Please enter your email so the liturgy team can reach you with any questions.');
+  }
+  if (errors.length) return res.status(400).render('remember', { title: 'Remembering our departed', form: { ...m, submitter_name: s.sname, submitter_email: s.semail, submitter_phone: s.sphone }, errors, submitter: known });
+  db.prepare(`INSERT INTO memorials (volunteer_id, name, date_of_death, community, involvement, biography, relationship, submitter_name, submitter_email, submitter_phone)
+    VALUES (@vid, @name, @date_of_death, @community, @involvement, @biography, @relationship, @sname, @semail, @sphone)`)
+    .run({ ...m, ...s, vid: req.volunteer ? req.volunteer.id : null });
+  if (req.volunteer) {
+    flash(req, 'success', `Thank you. ${m.name} will be remembered in prayer. The liturgy team will choose the Mass, and it will show under My assignments.`);
+    return res.redirect('/me#memorials');
+  }
+  flash(req, 'success', `Thank you. ${m.name} will be remembered in prayer at the Jubilee. The liturgy team will choose the Mass and may contact you with any questions. You can submit another name below.`);
+  res.redirect('/remember');
 });
 app.post('/me/memorials/:id/delete', requireVolunteer, (req, res) => {
   const r = db.prepare('DELETE FROM memorials WHERE id = ? AND volunteer_id = ?').run(toInt(req.params.id), req.volunteer.id);
@@ -894,8 +909,8 @@ admin.get('/memorials/print', (req, res) => {
 });
 
 admin.get('/memorials.csv', (req, res) => {
-  const head = ['Name', 'Date of death', 'Community', 'Involvement in Jesus Youth', 'Biography', 'Remembered at', 'Mass date', 'Submitted by', 'Submitter email', 'Relationship', 'Coordinator note', 'Submitted (UTC)'];
-  const lines = [head.join(',')].concat(memorialsQuery().map(m => [m.name, m.date_of_death, m.community, m.involvement, m.biography, m.event_title || 'Not yet assigned', m.event_date || '', m.submitter_name, m.submitter_email, m.relationship, m.admin_note, m.created_at].map(csvCell).join(',')));
+  const head = ['Name', 'Date of death', 'Community', 'Involvement in Jesus Youth', 'Biography', 'Remembered at', 'Mass date', 'Submitted by', 'Submitter email', 'Submitter phone', 'Relationship', 'Coordinator note', 'Submitted (UTC)'];
+  const lines = [head.join(',')].concat(memorialsQuery().map(m => [m.name, m.date_of_death, m.community, m.involvement, m.biography, m.event_title || 'Not yet assigned', m.event_date || '', m.submitter_name, m.submitter_email, m.submitter_phone, m.relationship, m.admin_note, m.created_at].map(csvCell).join(',')));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="upstream-in-memoriam.csv"');
   res.send('﻿' + lines.join('\r\n'));
