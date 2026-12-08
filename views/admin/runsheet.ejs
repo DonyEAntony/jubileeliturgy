@@ -22,7 +22,7 @@
         <div><strong>Deacon(s):</strong> <%= ev.deaconsShown || '' %></div>
         <div><strong>MC:</strong> <%= ev.mc || '' %></div>
         <div><strong>Rehearsal:</strong> <%= ev.rehearsal || 'TBD' %></div>
-        <div><strong>Readings:</strong> <%= ev.readings || '' %></div>
+        <div><strong>Readings:</strong> <%- textBlock(ev.readings || '') %></div>
       </div>
     </div>
   </div>

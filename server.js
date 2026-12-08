@@ -674,7 +674,7 @@ admin.post('/slots/:id/assign', (req, res) => {
 const EVENT_FIELDS = ['title', 'subtitle', 'event_date', 'start_time', 'location', 'rite', 'liturgical_day', 'color', 'celebrant', 'homilist', 'concelebrants', 'deacons', 'mc', 'readings', 'rehearsal', 'adoration', 'notes', 'plan_url', 'formulary', 'formulary_status', 'formulary_note'];
 function eventFromBody(b) {
   const o = {};
-  for (const f of EVENT_FIELDS) o[f] = clean(b[f], f === 'notes' ? 3000 : 600);
+  for (const f of EVENT_FIELDS) o[f] = clean(b[f], { notes: 3000, readings: 8000, formulary_note: 1000 }[f] || 600);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(o.event_date)) o.event_date = '2026-12-29';
   if (o.plan_url && !/^https:\/\//.test(o.plan_url)) o.plan_url = '';
   // Formulary: a listed Mass, or free text when "Other" is chosen; only for Roman Rite Masses.

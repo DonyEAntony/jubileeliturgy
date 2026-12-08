@@ -24,7 +24,7 @@
           <% if (ev.concelebrantsShown) { %><dt>Concelebrants</dt><dd><%= ev.concelebrantsShown %></dd><% } %>
           <% if (ev.deaconsShown) { %><dt>Deacon(s)</dt><dd><%= ev.deaconsShown %></dd><% } %>
           <% if (ev.mc) { %><dt>Master of ceremonies</dt><dd><%= ev.mc %></dd><% } %>
-          <% if (ev.readings) { %><dt>Readings</dt><dd><%= ev.readings %></dd><% } %>
+          <% if (ev.readings) { %><dt>Readings</dt><dd><%- textBlock(ev.readings) %></dd><% } %>
           <% if (ev.rehearsal) { %><dt>Rehearsal</dt><dd><%= ev.rehearsal %></dd><% } %>
           <% if (ev.notes) { %><dt>Notes</dt><dd class="mb-0"><%- textBlock(ev.notes) %></dd><% } %>
         </dl>
