@@ -24,7 +24,11 @@
           <% if (ev.concelebrantsShown) { %><dt>Concelebrants</dt><dd><%= ev.concelebrantsShown %></dd><% } %>
           <% if (ev.deaconsShown) { %><dt>Deacon(s)</dt><dd><%= ev.deaconsShown %></dd><% } %>
           <% if (ev.mc) { %><dt>Master of ceremonies</dt><dd><%= ev.mc %></dd><% } %>
-          <% if (ev.readings) { %><dt>Readings</dt><dd><%- textBlock(ev.readings) %></dd><% } %>
+          <% const rd = [['First Reading', ev.reading1], ['Responsorial Psalm', ev.psalm], ['Second Reading', ev.reading2], ['Gospel', ev.gospel]].filter(r => r[1]); %>
+          <% if (rd.length || ev.readings) { %><dt>Readings<%= ev.lectionary ? ' · Lectionary ' + ev.lectionary : '' %></dt><dd>
+            <% if (rd.length) { %><dl class="readings mb-2"><% rd.forEach(([l, t]) => { %><dt><%= l %></dt><dd><%- textBlock(t) %></dd><% }) %></dl><% } %>
+            <% if (ev.readings) { %><div class="small muted"><%- textBlock(ev.readings) %></div><% } %>
+          </dd><% } %>
           <% if (ev.rehearsal) { %><dt>Rehearsal</dt><dd><%= ev.rehearsal %></dd><% } %>
           <% if (ev.notes) { %><dt>Notes</dt><dd class="mb-0"><%- textBlock(ev.notes) %></dd><% } %>
         </dl>

@@ -212,7 +212,7 @@
                 <input class="form-control form-control-sm" id="f-fnote" name="formulary_note" maxlength="600" value="<%= ev.formulary_note || '' %>"></div>
             </div>
             <% if (guidance) { %><div class="small mt-2 <%= guidance.level === 'no' ? 'text-danger' : '' %>"><strong><%= guidance.level === 'no' ? 'Not permitted on this day.' : guidance.level === 'bishop' ? "Bishop's permission needed." : 'Allowed with reason.' %></strong> <%= guidance.text %></div><% } %>
-            <div class="small muted mt-1">When you choose a Mass other than the proper, update <em>Readings</em> below with the readings chosen from the Lectionary numbers shown, so lectors see what they'll proclaim.</div>
+            <div class="small muted mt-1">When you choose a Mass other than the proper, fill in the <em>Readings</em> below from the Lectionary numbers shown, so lectors see what they'll proclaim.</div>
           </div></div>
           <% } %>
           <% field('celebrant', ev.kind === 'adoration' ? 'Exposition / Benediction (plan text; an assigned minister replaces it)' : 'Principal celebrant (plan text; an assigned celebrant replaces it on the site)', { col: 'col-12' }) %>
@@ -220,7 +220,13 @@
           <% field('concelebrants', 'Concelebrants', { col: 'col-12' }) %>
           <% field('deacons', 'Deacon(s)') %>
           <% field('mc', 'Master of ceremonies') %>
-          <% field('readings', 'Readings', { col: 'col-12', area: true, rows: 8 }) %>
+          <div class="col-12 mt-2"><div class="section-title">Readings</div></div>
+          <% field('reading1', 'First Reading', { col: 'col-md-6', area: true, rows: 2 }) %>
+          <% field('psalm', 'Responsorial Psalm', { col: 'col-md-6', area: true, rows: 2 }) %>
+          <% field('reading2', 'Second Reading', { col: 'col-md-6', area: true, rows: 2 }) %>
+          <% field('gospel', 'Gospel', { col: 'col-md-6', area: true, rows: 2 }) %>
+          <% field('lectionary', 'Lectionary number(s)', { col: 'col-md-4' }) %>
+          <% field('readings', 'Notes on the readings', { col: 'col-md-8', area: true, rows: 3 }) %>
           <% field('rehearsal', 'Rehearsal (time and place)', { col: 'col-12' }) %>
           <% field('notes', 'Public notes', { col: 'col-12', area: true, rows: 3 }) %>
           <% field('plan_url', 'Planning form link (https://…, coordinators only)', { col: 'col-12' }) %>

@@ -92,3 +92,7 @@ main h1, main h2, main .h4 { color: var(--navy); }
 .form-check-input:checked { background-color: var(--navy); border-color: var(--navy); }
 .btn-outline-secondary { --bs-btn-color: var(--navy); --bs-btn-border-color: #b7c7d3; --bs-btn-hover-bg: var(--navy); --bs-btn-hover-border-color: var(--navy); }
 .site-foot a { color: var(--sea); }
+
+dl.readings dt { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--sea); margin-top: .35rem; font-weight: 600; }
+dl.readings dd { margin-bottom: .25rem; }
+dl.readings dd p { margin-bottom: .2rem; }

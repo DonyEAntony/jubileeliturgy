@@ -22,7 +22,9 @@
         <div><strong>Deacon(s):</strong> <%= ev.deaconsShown || '' %></div>
         <div><strong>MC:</strong> <%= ev.mc || '' %></div>
         <div><strong>Rehearsal:</strong> <%= ev.rehearsal || 'TBD' %></div>
-        <div><strong>Readings:</strong> <%- textBlock(ev.readings || '') %></div>
+        <% [['First Reading', ev.reading1], ['Psalm', ev.psalm], ['Second Reading', ev.reading2], ['Gospel', ev.gospel]].filter(r => r[1]).forEach(([l, t]) => { %><div><strong><%= l %>:</strong> <%= t.replace(/\s*\n\s*/g, ' ') %></div><% }) %>
+        <% if (ev.lectionary) { %><div><strong>Lectionary:</strong> <%= ev.lectionary %></div><% } %>
+        <% if (ev.readings) { %><div><strong>Notes on the readings:</strong> <%- textBlock(ev.readings) %></div><% } %>
       </div>
     </div>
   </div>

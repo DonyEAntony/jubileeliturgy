@@ -356,6 +356,9 @@ db.exec(`CREATE TABLE IF NOT EXISTS memorial_photos (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_memorial_photos_m ON memorial_photos(memorial_id);`);
+// Readings split into First Reading / Responsorial Psalm / Second Reading / Gospel, plus the Lectionary number.
+// The old free-text `readings` column stays as "Notes on the readings".
+for (const c of ['reading1', 'psalm', 'reading2', 'gospel', 'lectionary']) if (!hasColumn('events', c)) db.exec(`ALTER TABLE events ADD COLUMN ${c} TEXT`);
 // Per-Mass formulary: proper of the day, or a Mass for Various Needs and Occasions / Votive Mass.
 if (!hasColumn('events', 'formulary')) db.exec('ALTER TABLE events ADD COLUMN formulary TEXT');
 if (!hasColumn('events', 'formulary_status')) db.exec('ALTER TABLE events ADD COLUMN formulary_status TEXT');
@@ -369,6 +372,46 @@ if (!getSetting('formulary_seed')) {
       if (r.changes) db.prepare('UPDATE events SET notes = NULL WHERE slug = ? AND notes = ?').run(f.slug, 'Proper texts of the day unless otherwise approved.');
     }
     setSetting('formulary_seed', 1);
+  })();
+}
+
+// One-time: move existing readings text into the new fields.
+if (!getSetting('readings_split')) {
+  db.transaction(() => {
+    // "A · B · C (Lectionary N)" or "A · B · C · D (Lectionary N)" at the start of the text.
+    const parse = text => {
+      const m = /^([^\n]+?)\s*\(Lectionary ([^)]+)\)/.exec(text || '');
+      if (!m) return null;
+      const parts = m[1].split(' · ').map(x => x.trim());
+      if (parts.length < 3 || parts.length > 4) return null;
+      const [reading1, psalm] = parts;
+      return { reading1, psalm, reading2: parts.length === 4 ? parts[2] : null, gospel: parts[parts.length - 1], lectionary: m[2].trim(),
+        proper: m[0].trim(), rest: text.slice(m[0].length).replace(/^[\s,;.]+/, '').trim().replace(/^./, c => c.toUpperCase()) };
+    };
+    // Readings already chosen for the proposed Masses for Various Needs and Occasions.
+    const chosen = {
+      'dec-29-opening-mass': { reading1: 'Isaiah 63:7–9 (943, option 3)', psalm: 'Psalm 145:2–3, 4–5, 6–7, 8–9, 10–11 (945, option 4)', reading2: null, gospel: null, lectionary: '943–947' },
+      'dec-30-mass': { reading1: 'Romans 12:3–13 (953, option 1)', psalm: 'Psalm 100:2, 3, 4, 5 (954, option 2)', reading2: null, gospel: 'John 15:12–17 (956, option 2)', lectionary: '953–956' },
+    };
+    const set = db.prepare('UPDATE events SET reading1=@reading1, psalm=@psalm, reading2=@reading2, gospel=@gospel, lectionary=@lectionary, readings=@readings WHERE id=@id');
+    for (const ev of db.prepare("SELECT * FROM events WHERE readings IS NOT NULL AND readings <> ''").all()) {
+      if (ev.reading1 || ev.psalm || ev.reading2 || ev.gospel) continue;
+      const p = parse(ev.readings);
+      if (!p) continue; // free text (e.g. "To be provided by the Syro-Malabar clergy") stays as notes
+      const pick = ev.formulary && chosen[ev.slug];
+      if (pick) {
+        const notes = [`If the Mass of the day is used instead: ${p.proper}`, p.rest].filter(Boolean).join('\n\n');
+        set.run({ ...pick, readings: notes, id: ev.id });
+      } else {
+        set.run({ reading1: p.reading1, psalm: p.psalm, reading2: p.reading2, gospel: p.gospel, lectionary: p.lectionary, readings: p.rest || null, id: ev.id });
+      }
+    }
+    // The seeded formulary notes said the proper readings were listed meanwhile; no longer true.
+    db.prepare("UPDATE events SET formulary_note = ? WHERE slug = 'dec-29-opening-mass' AND formulary_note = ?")
+      .run('Thanksgiving for 25 years of Jesus Youth. Readings proposed from Lectionary 943–947.', 'Thanksgiving for 25 years of Jesus Youth. Readings to be chosen from Lectionary 943–947; the proper readings of the day are listed until then.');
+    db.prepare("UPDATE events SET formulary_note = ? WHERE slug = 'dec-30-mass' AND formulary_note = ?")
+      .run('Readings proposed from Lectionary 953–956.', 'Readings to be chosen from Lectionary 953–956; the proper readings of the day are listed until then.');
+    setSetting('readings_split', 1);
   })();
 }
 
